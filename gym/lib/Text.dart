@@ -31,9 +31,12 @@ class _textState extends State<text>
           title: const Text('Text Widget Example'),
         ),
         body: Center(
-          child: Text(
-            'Hello, Flutter!',
-            style: TextStyle(fontSize: 24),
+          child: Container(
+            color: Colors.red,
+            child: Text(
+              'Hello, Flutter!',
+              style: TextStyle(fontSize: 24),
+            ),
           ),
         ),
       ),
