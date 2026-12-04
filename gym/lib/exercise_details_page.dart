@@ -602,7 +602,7 @@ class _ExerciseDetailsPageState
 
                   style: const TextStyle(
                     color: Colors.grey,
-                    fontSize: 12,
+                    fontSize: 11,
                     height: 1.4,
                   ),
                 ),
