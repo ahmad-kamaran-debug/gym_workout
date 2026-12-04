@@ -1,9 +1,11 @@
 
 import 'package:flutter/material.dart';
+import 'database/database_helper.dart';
 import 'exercise_details_page.dart';
 
 // Exercise Model
 class WorkoutExercise {
+  final int? id;
   final String name;
   final String bodyPart;
   final String description;
@@ -13,6 +15,7 @@ class WorkoutExercise {
   final IconData icon;
 
   const WorkoutExercise({
+    this.id,
     required this.name,
     required this.bodyPart,
     required this.description,
@@ -21,46 +24,121 @@ class WorkoutExercise {
     required this.duration,
     required this.icon,
   });
+
+  // Convert SQLite row to WorkoutExercise
+  factory WorkoutExercise.fromMap(Map<String, dynamic> map) {
+    final int durationValue = map['duration'] as int? ?? 0;
+
+    final int iconCode =
+        map['icon_code_point'] as int? ?? Icons.fitness_center.codePoint;
+
+    return WorkoutExercise(
+      id: map['id'] as int?,
+      name: map['name']?.toString() ?? '',
+      bodyPart: map['body_part_name']?.toString() ??
+          map['bodyPart']?.toString() ??
+          '',
+      description: map['description']?.toString() ?? '',
+      sets: map['sets'] == null ? '' : '${map['sets']} Sets',
+      reps: map['reps'] == null || map['reps'] == 0
+          ? ''
+          : '${map['reps']} Reps',
+      duration: durationValue > 0 ? '${durationValue}s' : '',
+   icon: IconData(
+  iconCode,
+  fontFamily: map['icon_font_family'] as String?,
+  fontPackage: map['icon_font_package'] as String?,
+),
+    );
+  }
 }
 
 // Shared Workout Plan
 class WorkoutPlan extends ChangeNotifier {
-  WorkoutPlan._();
+  WorkoutPlan._() {
+    _initialLoad = load();
+  }
 
   static final WorkoutPlan instance = WorkoutPlan._();
 
   final List<WorkoutExercise> exercises = [];
 
+  late final Future<void> _initialLoad;
+
+  bool isLoading = false;
+
+  // Load selected exercises from SQLite
+  Future<void> load() async {
+    isLoading = true;
+    notifyListeners();
+
+    try {
+      final rows = await DatabaseHelper.instance.getWorkoutPlan();
+
+      exercises
+        ..clear()
+        ..addAll(
+          rows.map((row) => WorkoutExercise.fromMap(row)),
+        );
+    } finally {
+      isLoading = false;
+      notifyListeners();
+    }
+  }
+
   // Check if exercise already exists
   bool contains(WorkoutExercise exercise) {
     return exercises.any(
       (item) =>
-          item.name == exercise.name &&
-          item.bodyPart == exercise.bodyPart,
+          item.id == exercise.id ||
+          (item.name == exercise.name &&
+              item.bodyPart == exercise.bodyPart),
     );
   }
 
-  // Add exercise
-  void add(WorkoutExercise exercise) {
+  // Add exercise to SQLite
+  Future<void> add(WorkoutExercise exercise) async {
+    await _initialLoad;
+
     if (contains(exercise)) return;
 
-    exercises.add(exercise);
-    notifyListeners();
+    if (exercise.id == null) {
+      exercises.add(exercise);
+      notifyListeners();
+      return;
+    }
+
+    await DatabaseHelper.instance.addToWorkoutPlan(exercise.id!);
+
+    await load();
   }
 
-  // Remove exercise
-  void remove(WorkoutExercise exercise) {
-    exercises.removeWhere(
-      (item) =>
-          item.name == exercise.name &&
-          item.bodyPart == exercise.bodyPart,
-    );
+  // Remove exercise from SQLite
+  Future<void> remove(WorkoutExercise exercise) async {
+    await _initialLoad;
 
-    notifyListeners();
+    if (exercise.id == null) {
+      exercises.removeWhere(
+        (item) =>
+            item.name == exercise.name &&
+            item.bodyPart == exercise.bodyPart,
+      );
+
+      notifyListeners();
+      return;
+    }
+
+    await DatabaseHelper.instance.removeFromWorkoutPlan(exercise.id!);
+
+    await load();
   }
 
-  // Clear all exercises
-  void clear() {
+  // Clear all selected exercises
+  Future<void> clear() async {
+    await _initialLoad;
+
+    await DatabaseHelper.instance.clearWorkoutPlan();
+
     exercises.clear();
     notifyListeners();
   }
@@ -183,8 +261,16 @@ class WorkoutBasketSheet extends StatelessWidget {
 
               const SizedBox(height: 15),
 
+              // Loading
+              if (WorkoutPlan.instance.isLoading)
+                const Expanded(
+                  child: Center(
+                    child: CircularProgressIndicator(),
+                  ),
+                )
+
               // Empty Basket
-              if (exercises.isEmpty)
+              else if (exercises.isEmpty)
                 const Expanded(
                   child: Center(
                     child: Column(
@@ -260,8 +346,7 @@ class WorkoutBasketSheet extends StatelessWidget {
                                 height: 48,
                                 decoration: BoxDecoration(
                                   color: const Color(0xFFE8F1FF),
-                                  borderRadius:
-                                      BorderRadius.circular(12),
+                                  borderRadius: BorderRadius.circular(12),
                                 ),
                                 child: Icon(
                                   exercise.icon,
@@ -316,8 +401,8 @@ class WorkoutBasketSheet extends StatelessWidget {
 
                               // Remove Button
                               IconButton(
-                                onPressed: () {
-                                  WorkoutPlan.instance.remove(
+                                onPressed: () async {
+                                  await WorkoutPlan.instance.remove(
                                     exercise,
                                   );
                                 },
@@ -341,8 +426,8 @@ class WorkoutBasketSheet extends StatelessWidget {
                 SizedBox(
                   width: double.infinity,
                   child: OutlinedButton(
-                    onPressed: () {
-                      WorkoutPlan.instance.clear();
+                    onPressed: () async {
+                      await WorkoutPlan.instance.clear();
                     },
                     child: const Text(
                       'Clear All Exercises',
