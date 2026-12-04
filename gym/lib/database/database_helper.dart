@@ -1,17 +1,17 @@
 
-import 'package:flutter/material.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
 
 class DatabaseHelper {
-  // Singleton
-  static final DatabaseHelper instance = DatabaseHelper._init();
+  // 1. Singleton
+  DatabaseHelper._privateConstructor();
 
+  static final DatabaseHelper instance =
+      DatabaseHelper._privateConstructor();
+
+  // 2. Database
   static Database? _database;
 
-  DatabaseHelper._init();
-
-  // Get Database
   Future<Database> get database async {
     if (_database != null) {
       return _database!;
@@ -21,18 +21,15 @@ class DatabaseHelper {
     return _database!;
   }
 
-  // Initialize Database
+  // 3. Initialize Database
   Future<Database> _initDatabase() async {
     final databasePath = await getDatabasesPath();
+
     final path = join(databasePath, 'gym_workout.db');
 
     return await openDatabase(
       path,
-      version: 4,
-
-      onConfigure: (db) async {
-        await db.execute('PRAGMA foreign_keys = ON');
-      },
+      version: 5,
 
       onCreate: (db, version) async {
         await _ensureDatabaseTables(db);
@@ -48,9 +45,10 @@ class DatabaseHelper {
     );
   }
 
-  // Ensure All Tables Exist
+  // 4. Create All Tables
   Future<void> _ensureDatabaseTables(Database db) async {
-    // 1. Body Parts Table
+
+    // Body Parts Table
     await db.execute('''
       CREATE TABLE IF NOT EXISTS body_parts (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -59,29 +57,27 @@ class DatabaseHelper {
       )
     ''');
 
-    // Check Image Column
-    await _ensureBodyPartsImageColumn(db);
-
-    // 2. Exercises Table
+    // Exercises Table
     await db.execute('''
       CREATE TABLE IF NOT EXISTS exercises (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         body_part_id INTEGER NOT NULL,
         name TEXT NOT NULL,
         description TEXT,
-        sets INTEGER,
-        reps INTEGER,
-        duration INTEGER,
+        sets INTEGER DEFAULT 3,
+        reps INTEGER DEFAULT 10,
+        duration INTEGER DEFAULT 0,
         icon_code_point INTEGER,
         icon_font_family TEXT,
         icon_font_package TEXT,
+
         FOREIGN KEY (body_part_id)
-          REFERENCES body_parts(id)
-          ON DELETE CASCADE
+        REFERENCES body_parts(id)
+        ON DELETE CASCADE
       )
     ''');
 
-    // 3. Exercise Steps Table
+    // Exercise Steps Table
     await db.execute('''
       CREATE TABLE IF NOT EXISTS exercise_steps (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -89,62 +85,67 @@ class DatabaseHelper {
         title TEXT NOT NULL,
         description TEXT NOT NULL,
         step_number INTEGER NOT NULL,
+
         FOREIGN KEY (exercise_id)
-          REFERENCES exercises(id)
-          ON DELETE CASCADE
+        REFERENCES exercises(id)
+        ON DELETE CASCADE
       )
     ''');
 
-    // 4. Workout Plan Items Table
+    // Workout Plan Items Table
     await db.execute('''
       CREATE TABLE IF NOT EXISTS workout_plan_items (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
-        exercise_id INTEGER NOT NULL UNIQUE,
-        created_at TEXT,
+        exercise_id INTEGER NOT NULL,
+        created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+
         FOREIGN KEY (exercise_id)
-          REFERENCES exercises(id)
-          ON DELETE CASCADE
+        REFERENCES exercises(id)
+        ON DELETE CASCADE
       )
     ''');
 
+    // Workout Levels Table
+    await db.execute('''
+      CREATE TABLE IF NOT EXISTS workout_levels (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        exercise_id INTEGER NOT NULL,
+        level TEXT NOT NULL,
+        sets INTEGER NOT NULL,
+        reps INTEGER NOT NULL,
+
+        UNIQUE(exercise_id, level),
+
+        FOREIGN KEY (exercise_id)
+        REFERENCES exercises(id)
+        ON DELETE CASCADE
+      )
+    ''');
+
+    // Enable Foreign Keys
+    await db.execute('PRAGMA foreign_keys = ON');
+
     // Insert Initial Data
-    await _insertInitialBodyParts(db);
-    await _insertInitialExercises(db);
-    await _insertInitialExerciseSteps(db);
+    await _insertBodyParts(db);
+
+    await _insertExercises(db);
+
+    await _insertExerciseSteps(db);
+
+    await _insertWorkoutLevels(db);
   }
 
-  // Ensure Image Column Exists
-  Future<void> _ensureBodyPartsImageColumn(
-    DatabaseExecutor db,
-  ) async {
-    final columns = await db.rawQuery(
-      'PRAGMA table_info(body_parts)',
-    );
-
-    final hasImageColumn = columns.any(
-      (column) => column['name'] == 'image',
-    );
-
-    if (!hasImageColumn && columns.isNotEmpty) {
-      await db.execute(
-        'ALTER TABLE body_parts ADD COLUMN image TEXT',
-      );
-    }
-  }
-
-  // Insert Initial Body Parts
-  Future<void> _insertInitialBodyParts(
-    DatabaseExecutor db,
-  ) async {
+  // 5. Insert Body Parts
+  Future<void> _insertBodyParts(Database db) async {
     final bodyParts = [
-      {'name': 'Abs', 'image': null},
-      {'name': 'Chest', 'image': null},
-      {'name': 'Arms', 'image': null},
-      {'name': 'Forearms', 'image': null},
-      {'name': 'Shoulders', 'image': null},
-      {'name': 'Back', 'image': null},
-      {'name': 'Legs', 'image': null},
-      {'name': 'Full Body', 'image': null},
+      {'name': 'Abs', 'image': 'assets/images/abs.png'},
+      {'name': 'Chest', 'image': 'assets/images/chest.png'},
+      {'name': 'Arms', 'image': 'assets/images/arms.png'},
+      {'name': 'Forearms', 'image': 'assets/images/forearms.png'},
+      {'name': 'Shoulders', 'image': 'assets/images/shoulders.png'},
+      {'name': 'Back', 'image': 'assets/images/back.png'},
+      {'name': 'Legs', 'image': 'assets/images/legs.png'},
+      {'name': 'Full Body', 'image': 'assets/images/full_body.png'},
     ];
 
     for (final part in bodyParts) {
@@ -156,300 +157,296 @@ class DatabaseHelper {
     }
   }
 
-  // Insert Initial Exercises
-  Future<void> _insertInitialExercises(
-    DatabaseExecutor db,
-  ) async {
+  // 6. Insert Exercises
+  Future<void> _insertExercises(Database db) async {
+
     final exercises = [
+      // Chest
       {
-        'bodyPart': 'Chest',
+        'body_part': 'Chest',
         'name': 'Push Ups',
         'description': 'A basic exercise for chest muscles.',
         'sets': 3,
-        'reps': 12,
-        'duration': 0,
-        'icon': Icons.fitness_center,
+        'reps': 10,
       },
       {
-        'bodyPart': 'Chest',
+        'body_part': 'Chest',
         'name': 'Bench Press',
-        'description': 'An exercise for building chest strength.',
+        'description': 'Builds chest strength using a barbell.',
         'sets': 3,
         'reps': 10,
-        'duration': 0,
-        'icon': Icons.fitness_center,
       },
       {
-        'bodyPart': 'Chest',
+        'body_part': 'Chest',
         'name': 'Chest Dips',
-        'description': 'An exercise that targets chest muscles.',
+        'description': 'An exercise for chest and triceps.',
         'sets': 3,
         'reps': 10,
-        'duration': 0,
-        'icon': Icons.sports_gymnastics,
       },
+
+      // Back
       {
-        'bodyPart': 'Back',
+        'body_part': 'Back',
         'name': 'Pull Ups',
-        'description': 'An exercise for the back muscles.',
+        'description': 'An exercise for back muscles.',
         'sets': 3,
         'reps': 8,
-        'duration': 0,
-        'icon': Icons.fitness_center,
       },
       {
-        'bodyPart': 'Back',
+        'body_part': 'Back',
         'name': 'Lat Pulldown',
-        'description': 'An exercise for the lat muscles.',
+        'description': 'Strengthens the back muscles.',
         'sets': 3,
-        'reps': 12,
-        'duration': 0,
-        'icon': Icons.fitness_center,
+        'reps': 10,
       },
       {
-        'bodyPart': 'Back',
+        'body_part': 'Back',
         'name': 'Seated Cable Row',
-        'description': 'An exercise for back strength.',
+        'description': 'Builds middle back strength.',
         'sets': 3,
-        'reps': 12,
-        'duration': 0,
-        'icon': Icons.fitness_center,
+        'reps': 10,
       },
+
+      // Abs
       {
-        'bodyPart': 'Abs',
+        'body_part': 'Abs',
         'name': 'Crunches',
-        'description': 'An abdominal exercise.',
+        'description': 'An exercise for abdominal muscles.',
         'sets': 3,
         'reps': 15,
-        'duration': 0,
-        'icon': Icons.sports_gymnastics,
       },
       {
-        'bodyPart': 'Abs',
+        'body_part': 'Abs',
         'name': 'Plank',
-        'description': 'An exercise for core strength.',
+        'description': 'Strengthens the core muscles.',
         'sets': 3,
-        'reps': 0,
+        'reps': 1,
         'duration': 30,
-        'icon': Icons.timer,
       },
       {
-        'bodyPart': 'Abs',
+        'body_part': 'Abs',
         'name': 'Leg Raises',
-        'description': 'An exercise targeting lower abs.',
+        'description': 'Targets the lower abdominal muscles.',
         'sets': 3,
         'reps': 12,
-        'duration': 0,
-        'icon': Icons.sports_gymnastics,
       },
+
+      // Arms
       {
-        'bodyPart': 'Arms',
+        'body_part': 'Arms',
         'name': 'Dumbbell Bicep Curl',
-        'description': 'An exercise for biceps.',
+        'description': 'Builds biceps strength.',
         'sets': 3,
         'reps': 12,
-        'duration': 0,
-        'icon': Icons.fitness_center,
       },
       {
-        'bodyPart': 'Arms',
+        'body_part': 'Arms',
         'name': 'Bench Tricep Dip',
-        'description': 'An exercise for triceps.',
+        'description': 'Targets the triceps muscles.',
         'sets': 3,
         'reps': 10,
-        'duration': 0,
-        'icon': Icons.fitness_center,
       },
       {
-        'bodyPart': 'Arms',
+        'body_part': 'Arms',
         'name': 'Hammer Curl',
-        'description': 'An exercise for arm muscles.',
+        'description': 'Strengthens biceps and forearms.',
         'sets': 3,
         'reps': 12,
-        'duration': 0,
-        'icon': Icons.fitness_center,
       },
+
+      // Shoulders
       {
-        'bodyPart': 'Shoulders',
+        'body_part': 'Shoulders',
         'name': 'Shoulder Press',
-        'description': 'An exercise for shoulder muscles.',
+        'description': 'Builds shoulder strength.',
         'sets': 3,
         'reps': 10,
-        'duration': 0,
-        'icon': Icons.fitness_center,
       },
       {
-        'bodyPart': 'Shoulders',
+        'body_part': 'Shoulders',
         'name': 'Lateral Raises',
-        'description': 'An exercise for side shoulders.',
+        'description': 'Targets the side shoulder muscles.',
         'sets': 3,
         'reps': 12,
-        'duration': 0,
-        'icon': Icons.fitness_center,
       },
+
+      // Forearms
       {
-        'bodyPart': 'Forearms',
+        'body_part': 'Forearms',
         'name': 'Wrist Curls',
-        'description': 'An exercise for forearms.',
+        'description': 'Strengthens the forearm muscles.',
         'sets': 3,
         'reps': 15,
-        'duration': 0,
-        'icon': Icons.fitness_center,
       },
+
+      // Legs
       {
-        'bodyPart': 'Legs',
+        'body_part': 'Legs',
         'name': 'Squats',
-        'description': 'An exercise for leg muscles.',
-        'sets': 3,
-        'reps': 15,
-        'duration': 0,
-        'icon': Icons.directions_run,
-      },
-      {
-        'bodyPart': 'Legs',
-        'name': 'Lunges',
-        'description': 'An exercise for legs.',
+        'description': 'Strengthens legs and glutes.',
         'sets': 3,
         'reps': 12,
-        'duration': 0,
-        'icon': Icons.directions_run,
       },
       {
-        'bodyPart': 'Full Body',
+        'body_part': 'Legs',
+        'name': 'Lunges',
+        'description': 'Targets the legs and glutes.',
+        'sets': 3,
+        'reps': 10,
+      },
+
+      // Full Body
+      {
+        'body_part': 'Full Body',
         'name': 'Burpees',
         'description': 'A full body exercise.',
         'sets': 3,
         'reps': 10,
-        'duration': 0,
-        'icon': Icons.sports_gymnastics,
       },
       {
-        'bodyPart': 'Full Body',
+        'body_part': 'Full Body',
         'name': 'Jumping Jacks',
         'description': 'A full body cardio exercise.',
         'sets': 3,
         'reps': 20,
-        'duration': 0,
-        'icon': Icons.directions_run,
       },
     ];
 
     for (final exercise in exercises) {
       final bodyPart = await db.query(
         'body_parts',
+        columns: ['id'],
         where: 'name = ?',
-        whereArgs: [exercise['bodyPart']],
+        whereArgs: [exercise['body_part']],
         limit: 1,
       );
 
       if (bodyPart.isEmpty) continue;
 
-      final bodyPartId = bodyPart.first['id'] as int;
-      final icon = exercise['icon'] as IconData;
-
-      final existing = await db.query(
+      await db.insert(
         'exercises',
-        where: 'name = ? AND body_part_id = ?',
-        whereArgs: [
-          exercise['name'],
-          bodyPartId,
-        ],
-        limit: 1,
+        {
+          'body_part_id': bodyPart.first['id'],
+          'name': exercise['name'],
+          'description': exercise['description'],
+          'sets': exercise['sets'],
+          'reps': exercise['reps'],
+          'duration': exercise['duration'] ?? 0,
+        },
+        conflictAlgorithm: ConflictAlgorithm.ignore,
       );
-
-      if (existing.isNotEmpty) continue;
-
-      await db.insert('exercises', {
-        'body_part_id': bodyPartId,
-        'name': exercise['name'],
-        'description': exercise['description'],
-        'sets': exercise['sets'],
-        'reps': exercise['reps'],
-        'duration': exercise['duration'],
-        'icon_code_point': icon.codePoint,
-        'icon_font_family': icon.fontFamily,
-        'icon_font_package': icon.fontPackage,
-      });
     }
   }
 
-  // Insert Initial Exercise Steps
-  Future<void> _insertInitialExerciseSteps(
-    DatabaseExecutor db,
-  ) async {
-    final exercise = await db.query(
+  // 7. Insert Exercise Steps
+  Future<void> _insertExerciseSteps(Database db) async {
+    final pushUps = await db.query(
       'exercises',
+      columns: ['id'],
       where: 'name = ?',
       whereArgs: ['Push Ups'],
       limit: 1,
     );
 
-    if (exercise.isEmpty) return;
+    if (pushUps.isEmpty) return;
 
-    final exerciseId = exercise.first['id'] as int;
-
-    final existingSteps = await db.query(
-      'exercise_steps',
-      where: 'exercise_id = ?',
-      whereArgs: [exerciseId],
-      limit: 1,
-    );
-
-    if (existingSteps.isNotEmpty) return;
+    final exerciseId = pushUps.first['id'] as int;
 
     final steps = [
       {
-        'exercise_id': exerciseId,
-        'title': 'Start Position',
+        'title': 'Starting Position',
         'description':
-            'Place your hands on the floor, shoulder-width apart. Keep your body straight.',
+            'Place your hands on the floor and keep your body straight.',
         'step_number': 1,
       },
       {
-        'exercise_id': exerciseId,
         'title': 'Lower Your Body',
         'description':
             'Bend your elbows and slowly lower your chest toward the floor.',
         'step_number': 2,
       },
       {
-        'exercise_id': exerciseId,
         'title': 'Push Up',
         'description':
-            'Push your body upward until your arms are straight again.',
+            'Push your body upward until your arms are straight.',
         'step_number': 3,
       },
     ];
 
+    for (final step in steps) {
+      final existing = await db.query(
+        'exercise_steps',
+        where: 'exercise_id = ? AND step_number = ?',
+        whereArgs: [exerciseId, step['step_number']],
+        limit: 1,
+      );
+
+      if (existing.isEmpty) {
+        await db.insert(
+          'exercise_steps',
+          {
+            'exercise_id': exerciseId,
+            ...step,
+          },
+        );
+      }
+    }
+  }
+
+  // 8. Insert Workout Levels
+  Future<void> _insertWorkoutLevels(Database db) async {
+    final exercises = await db.query('exercises');
+
     final batch = db.batch();
 
-    for (final step in steps) {
-      batch.insert('exercise_steps', step);
+    for (final exercise in exercises) {
+      final exerciseId = exercise['id'] as int;
+
+      batch.insert(
+        'workout_levels',
+        {
+          'exercise_id': exerciseId,
+          'level': 'Beginner',
+          'sets': 2,
+          'reps': 8,
+        },
+        conflictAlgorithm: ConflictAlgorithm.ignore,
+      );
+
+      batch.insert(
+        'workout_levels',
+        {
+          'exercise_id': exerciseId,
+          'level': 'Intermediate',
+          'sets': 3,
+          'reps': 12,
+        },
+        conflictAlgorithm: ConflictAlgorithm.ignore,
+      );
+
+      batch.insert(
+        'workout_levels',
+        {
+          'exercise_id': exerciseId,
+          'level': 'Advanced',
+          'sets': 4,
+          'reps': 15,
+        },
+        conflictAlgorithm: ConflictAlgorithm.ignore,
+      );
     }
 
     await batch.commit(noResult: true);
   }
 
-  // Insert One Body Part
-  Future<int> insertBodyPart(
-    Map<String, dynamic> bodyPart,
-  ) async {
-    final db = await database;
-
-    return await db.insert(
-      'body_parts',
-      bodyPart,
-    );
-  }
-
-  // Get All Body Parts
+  // 9. Get All Body Parts
   Future<List<Map<String, dynamic>>> getBodyParts() async {
     final db = await database;
 
     return await db.query('body_parts');
   }
 
-  // Get Body Part By Name
+  // 10. Get Body Part By Name
   Future<Map<String, dynamic>?> getBodyPartByName(
     String name,
   ) async {
@@ -467,53 +464,90 @@ class DatabaseHelper {
     return result.first;
   }
 
-  // Insert One Exercise
-  Future<int> insertExercise(
-    Map<String, dynamic> exercise,
+  // 11. Insert Body Part
+  Future<int> insertBodyPart(
+    Map<String, dynamic> data,
   ) async {
     final db = await database;
 
     return await db.insert(
-      'exercises',
-      exercise,
+      'body_parts',
+      data,
+      conflictAlgorithm: ConflictAlgorithm.ignore,
     );
   }
 
-  // Get All Exercises
+  // 12. Get All Exercises
   Future<List<Map<String, dynamic>>> getAllExercises() async {
     final db = await database;
 
     return await db.query('exercises');
   }
 
-  // Get Exercises By Body Part
+  // 13. Get Exercises By Body Part
   Future<List<Map<String, dynamic>>> getExercisesByBodyPart(
     String bodyPartName,
   ) async {
     final db = await database;
 
-    return await db.rawQuery('''
+    return await db.rawQuery(
+      '''
       SELECT exercises.*
       FROM exercises
       INNER JOIN body_parts
-        ON exercises.body_part_id = body_parts.id
+      ON exercises.body_part_id = body_parts.id
       WHERE body_parts.name = ?
-    ''', [bodyPartName]);
+      ORDER BY exercises.id
+      ''',
+      [bodyPartName],
+    );
   }
 
-  // Insert One Exercise Step
+  // 14. Insert Exercise
+  Future<int> insertExercise(
+    Map<String, dynamic> data,
+  ) async {
+    final db = await database;
+
+    return await db.insert(
+      'exercises',
+      data,
+      conflictAlgorithm: ConflictAlgorithm.ignore,
+    );
+  }
+
+  // 15. Get Exercise By Name And Body Part
+  Future<Map<String, dynamic>?> getExerciseByName(
+    String name,
+    int bodyPartId,
+  ) async {
+    final db = await database;
+
+    final result = await db.query(
+      'exercises',
+      where: 'name = ? AND body_part_id = ?',
+      whereArgs: [name, bodyPartId],
+      limit: 1,
+    );
+
+    if (result.isEmpty) return null;
+
+    return result.first;
+  }
+
+  // 16. Insert Exercise Step
   Future<int> insertExerciseStep(
-    Map<String, dynamic> step,
+    Map<String, dynamic> data,
   ) async {
     final db = await database;
 
     return await db.insert(
       'exercise_steps',
-      step,
+      data,
     );
   }
 
-  // Get Exercise Steps
+  // 17. Get Exercise Steps
   Future<List<Map<String, dynamic>>> getExerciseSteps(
     int exerciseId,
   ) async {
@@ -527,7 +561,40 @@ class DatabaseHelper {
     );
   }
 
-  // Add Exercise To Workout Plan
+  // 18. Get Workout Level
+  Future<Map<String, dynamic>?> getExerciseLevel(
+    int exerciseId,
+    String level,
+  ) async {
+    final db = await database;
+
+    final result = await db.query(
+      'workout_levels',
+      where: 'exercise_id = ? AND level = ?',
+      whereArgs: [exerciseId, level],
+      limit: 1,
+    );
+
+    if (result.isEmpty) return null;
+
+    return result.first;
+  }
+
+  // 19. Get All Levels For One Exercise
+  Future<List<Map<String, dynamic>>> getAllExerciseLevels(
+    int exerciseId,
+  ) async {
+    final db = await database;
+
+    return await db.query(
+      'workout_levels',
+      where: 'exercise_id = ?',
+      whereArgs: [exerciseId],
+      orderBy: 'id ASC',
+    );
+  }
+
+  // 20. Add Exercise To Workout Plan
   Future<int> addToWorkoutPlan(int exerciseId) async {
     final db = await database;
 
@@ -535,43 +602,45 @@ class DatabaseHelper {
       'workout_plan_items',
       {
         'exercise_id': exerciseId,
-        'created_at': DateTime.now().toIso8601String(),
       },
-      conflictAlgorithm: ConflictAlgorithm.ignore,
     );
   }
 
-  // Get Workout Plan
+  // 21. Get Workout Plan
   Future<List<Map<String, dynamic>>> getWorkoutPlan() async {
     final db = await database;
 
     return await db.rawQuery('''
       SELECT
-        exercises.*,
-        body_parts.name AS body_part_name,
         workout_plan_items.id AS plan_item_id,
-        workout_plan_items.created_at
+        workout_plan_items.created_at,
+        exercises.*,
+        body_parts.name AS body_part_name
+
       FROM workout_plan_items
+
       INNER JOIN exercises
-        ON workout_plan_items.exercise_id = exercises.id
+      ON workout_plan_items.exercise_id = exercises.id
+
       INNER JOIN body_parts
-        ON exercises.body_part_id = body_parts.id
+      ON exercises.body_part_id = body_parts.id
+
       ORDER BY workout_plan_items.id DESC
     ''');
   }
 
-  // Remove Exercise From Workout Plan
-  Future<int> removeFromWorkoutPlan(int exerciseId) async {
+  // 22. Remove Exercise From Workout Plan
+  Future<int> removeFromWorkoutPlan(int planItemId) async {
     final db = await database;
 
     return await db.delete(
       'workout_plan_items',
-      where: 'exercise_id = ?',
-      whereArgs: [exerciseId],
+      where: 'id = ?',
+      whereArgs: [planItemId],
     );
   }
 
-  // Clear Workout Plan
+  // 23. Clear Workout Plan
   Future<int> clearWorkoutPlan() async {
     final db = await database;
 

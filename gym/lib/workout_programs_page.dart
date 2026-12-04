@@ -1,660 +1,466 @@
-
 import 'package:flutter/material.dart';
 
-import 'database/database_helper.dart';
-import 'workout_plan.dart';
+import '../database/database_helper.dart';
+import '../models/workout_exercise.dart';
 import 'exercise_details_page.dart';
+import 'workout_plan.dart';
 
 class WorkoutProgramsPage extends StatefulWidget {
   final String bodyPart;
 
-  const WorkoutProgramsPage({
-    super.key,
-    required this.bodyPart,
-  });
+  const WorkoutProgramsPage({super.key, required this.bodyPart});
 
   @override
-  State<WorkoutProgramsPage> createState() =>
-      _WorkoutProgramsPageState();
+  State<WorkoutProgramsPage> createState() => _WorkoutProgramsPageState();
 }
 
 class _WorkoutProgramsPageState extends State<WorkoutProgramsPage> {
-  String selectedLevel = 'Beginner';
+  // Exercises from SQLite
+  List<Map<String, dynamic>> exercises = [];
 
-  final List<String> levels = [
-    'Beginner',
-    'Intermediate',
-    'Advanced',
-  ];
+  // Selected levels for each exercise
+  final Map<int, String> selectedLevels = {};
 
-  late Future<List<WorkoutExercise>> exercisesFuture;
+  // Loading state
+  bool isLoading = true;
 
   @override
   void initState() {
     super.initState();
-
-    // Read exercises from SQLite
-    exercisesFuture = loadExercises();
+    loadExercises();
   }
 
-  // Get exercises from Database
-  Future<List<WorkoutExercise>> loadExercises() async {
-    final rows = await DatabaseHelper.instance
-        .getExercisesByBodyPart(widget.bodyPart);
-
-    return rows.map((row) {
-      return WorkoutExercise.fromMap({
-        ...row,
-        'body_part_name': widget.bodyPart,
-      });
-    }).toList();
-  }
-
-  // Refresh exercises
-  void refreshExercises() {
+  // 1. Load Exercises
+  Future<void> loadExercises() async {
     setState(() {
-      exercisesFuture = loadExercises();
+      isLoading = true;
+    });
+
+    try {
+      final data = await DatabaseHelper.instance.getExercisesByBodyPart(
+        widget.bodyPart,
+      );
+
+      if (!mounted) return;
+
+      setState(() {
+        exercises = data;
+
+        // Set default level for each exercise
+        for (final exercise in exercises) {
+          final id = exercise['id'] as int;
+
+          selectedLevels.putIfAbsent(id, () => 'Beginner');
+        }
+
+        isLoading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        isLoading = false;
+      });
+
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Error loading exercises: $e')));
+    }
+  }
+
+  // 2. Get Level Data
+  Future<Map<String, dynamic>?> getLevelData(
+    int exerciseId,
+    String level,
+  ) async {
+    return await DatabaseHelper.instance.getExerciseLevel(exerciseId, level);
+  }
+
+  // 3. Change Exercise Level
+  Future<void> changeLevel(int exerciseId, String level) async {
+    setState(() {
+      selectedLevels[exerciseId] = level;
     });
   }
 
-  // Add exercise to Workout Plan
-  Future<void> addExercise(WorkoutExercise exercise) async {
-    if (WorkoutPlan.instance.contains(exercise)) {
+  // 4. Add or remove an exercise from the workout plan
+  Future<void> toggleExercise(
+    Map<String, dynamic> exercise,
+    String level,
+  ) async {
+    try {
+      final exerciseId = exercise['id'] as int;
+      final levelData = await getLevelData(exerciseId, level);
+      if (levelData == null) return;
+
+      final workoutExercise = _toWorkoutExercise(exercise, levelData);
+      final isAdded = WorkoutPlan.instance.contains(workoutExercise);
+
+      if (isAdded) {
+        await WorkoutPlan.instance.remove(workoutExercise);
+      } else {
+        await WorkoutPlan.instance.add(workoutExercise);
+      }
+
+      if (!mounted) return;
+
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
+        SnackBar(
           content: Text(
-            'This exercise is already in your plan',
+            isAdded
+                ? 'Exercise removed from Workout Plan'
+                : 'Exercise added to Workout Plan',
           ),
+          duration: Duration(seconds: 2),
         ),
       );
+    } catch (e) {
+      if (!mounted) return;
 
-      return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Error adding exercise: $e')));
     }
-
-    await WorkoutPlan.instance.add(exercise);
-
-    if (!mounted) return;
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          '${exercise.name} added to your plan',
-        ),
-      ),
-    );
   }
 
-  // Remove exercise from Workout Plan
-  Future<void> removeExercise(WorkoutExercise exercise) async {
-    await WorkoutPlan.instance.remove(exercise);
+  // 5. Open Exercise Details
+  void openExerciseDetails(
+    Map<String, dynamic> exercise,
+    Map<String, dynamic> levelData,
+  ) {
+    final workoutExercise = _toWorkoutExercise(exercise, levelData);
 
-    if (!mounted) return;
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          '${exercise.name} removed from your plan',
-        ),
-      ),
-    );
-  }
-
-  // Open Exercise Details
-  void openExerciseDetails(WorkoutExercise exercise) {
     Navigator.push(
       context,
       MaterialPageRoute(
         builder: (context) {
-          return ExerciseDetailsPage(
-            exercise: exercise,
-          );
+          return ExerciseDetailsPage(exercise: workoutExercise);
         },
       ),
+    );
+  }
+
+  WorkoutExercise _toWorkoutExercise(
+    Map<String, dynamic> exercise,
+    Map<String, dynamic> levelData,
+  ) {
+    return WorkoutExercise(
+      id: exercise['id'] as int,
+      name: exercise['name'] as String,
+      description: exercise['description'] as String? ?? '',
+      sets: levelData['sets'] as int,
+      reps: levelData['reps'] as int,
+      duration: exercise['duration'] as int? ?? 0,
+      iconCodePoint:
+          exercise['icon_code_point'] as int? ?? Icons.fitness_center.codePoint,
+      iconFontFamily:
+          exercise['icon_font_family'] as String? ?? 'MaterialIcons',
+      iconFontPackage: exercise['icon_font_package'] as String?,
     );
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F8FC),
+      backgroundColor: const Color(0xFF101820),
 
-      // APP BAR
       appBar: AppBar(
-        backgroundColor: const Color(0xFFF7F8FC),
-        elevation: 0,
-
-        leading: IconButton(
-          icon: const Icon(
-            Icons.arrow_back,
-            color: Colors.black,
-          ),
-          onPressed: () {
-            Navigator.pop(context);
-          },
-        ),
-
+        backgroundColor: const Color(0xFF101820),
+        foregroundColor: Colors.white,
         title: Text(
-          widget.bodyPart,
-          style: const TextStyle(
-            color: Colors.black,
-            fontWeight: FontWeight.bold,
-          ),
+          '${widget.bodyPart} Workout',
+          style: const TextStyle(fontWeight: FontWeight.bold),
         ),
-
-        actions: const [
-          WorkoutBasketButton(),
-          SizedBox(width: 10),
-        ],
       ),
 
-      // BODY
-      body: AnimatedBuilder(
-        animation: WorkoutPlan.instance,
+      body: isLoading
+          ? const Center(child: CircularProgressIndicator())
+          : exercises.isEmpty
+          ? const Center(
+              child: Text(
+                'No exercises found',
+                style: TextStyle(color: Colors.white, fontSize: 16),
+              ),
+            )
+          : AnimatedBuilder(
+              animation: WorkoutPlan.instance,
+              builder: (context, child) => ListView.builder(
+                padding: const EdgeInsets.all(16),
+                itemCount: exercises.length,
+                itemBuilder: (context, index) {
+                  final exercise = exercises[index];
 
-        builder: (context, child) {
-          final selectedExercises =
-              WorkoutPlan.instance.exercises;
+                  final exerciseId = exercise['id'] as int;
 
-          return SingleChildScrollView(
-            padding: const EdgeInsets.all(18),
+                  final selectedLevel =
+                      selectedLevels[exerciseId] ?? 'Beginner';
+                  final isAdded = WorkoutPlan.instance.exercises.any(
+                    (item) => item.id == exerciseId,
+                  );
+
+                  return ExerciseCard(
+                    exercise: exercise,
+                    selectedLevel: selectedLevel,
+                    isAdded: isAdded,
+
+                    onLevelChanged: (level) {
+                      changeLevel(exerciseId, level);
+                    },
+
+                    onToggle: () async {
+                      await toggleExercise(exercise, selectedLevel);
+                    },
+
+                    onDetails: (levelData) {
+                      openExerciseDetails(exercise, levelData);
+                    },
+
+                    getLevelData: (level) {
+                      return getLevelData(exerciseId, level);
+                    },
+                  );
+                },
+              ),
+            ),
+    );
+  }
+}
+
+// Exercise Card Widget
+class ExerciseCard extends StatelessWidget {
+  final Map<String, dynamic> exercise;
+
+  final String selectedLevel;
+
+  final bool isAdded;
+
+  final Function(String) onLevelChanged;
+
+  final Future<void> Function() onToggle;
+
+  final Function(Map<String, dynamic>) onDetails;
+
+  final Future<Map<String, dynamic>?> Function(String) getLevelData;
+
+  const ExerciseCard({
+    super.key,
+    required this.exercise,
+    required this.selectedLevel,
+    required this.isAdded,
+    required this.onLevelChanged,
+    required this.onToggle,
+    required this.onDetails,
+    required this.getLevelData,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final exerciseId = exercise['id'] as int;
+
+    return FutureBuilder<Map<String, dynamic>?>(
+      key: ValueKey('$exerciseId-$selectedLevel'),
+
+      future: getLevelData(selectedLevel),
+
+      builder: (context, snapshot) {
+        final levelData = snapshot.data;
+
+        final sets = levelData?['sets'] ?? 0;
+        final reps = levelData?['reps'] ?? 0;
+
+        return Card(
+          color: const Color(0xFF1D2935),
+          margin: const EdgeInsets.only(bottom: 16),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+
+          child: Padding(
+            padding: const EdgeInsets.all(16),
 
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-
               children: [
-                // MY WORKOUT PLAN
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(16),
-
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(18),
-                    border: Border.all(
-                      color: const Color(0xFFE5EAF3),
-                    ),
-                  ),
-
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-
-                    children: [
-                      Row(
-                        mainAxisAlignment:
-                            MainAxisAlignment.spaceBetween,
-
-                        children: [
-                          const Text(
-                            'My Workout Plan',
-                            style: TextStyle(
-                              fontSize: 18,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-
-                          Text(
-                            '${selectedExercises.length} Selected',
-                            style: const TextStyle(
-                              color: Color(0xFF1265E8),
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                        ],
-                      ),
-
-                      const SizedBox(height: 12),
-
-                      if (selectedExercises.isEmpty)
-                        const Text(
-                          'No exercises selected yet. Press + to add exercises.',
-                          style: TextStyle(
-                            color: Colors.grey,
-                            fontSize: 12,
-                          ),
-                        )
-
-                      else
-                        ...selectedExercises.map((exercise) {
-                          return Padding(
-                            padding: const EdgeInsets.only(
-                              bottom: 8,
-                            ),
-
-                            child: Row(
-                              children: [
-                                const Icon(
-                                  Icons.check_circle,
-                                  color: Colors.green,
-                                  size: 19,
-                                ),
-
-                                const SizedBox(width: 9),
-
-                                Expanded(
-                                  child: InkWell(
-                                    onTap: () {
-                                      openExerciseDetails(exercise);
-                                    },
-
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-
-                                      children: [
-                                        Text(
-                                          exercise.name,
-                                          style: const TextStyle(
-                                            fontWeight: FontWeight.w600,
-                                          ),
-                                        ),
-
-                                        Text(
-                                          '${exercise.bodyPart} • ${exercise.sets} • ${exercise.reps}',
-                                          style: const TextStyle(
-                                            fontSize: 11,
-                                            color: Colors.grey,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-
-                                IconButton(
-                                  onPressed: () {
-                                    removeExercise(exercise);
-                                  },
-
-                                  icon: const Icon(
-                                    Icons.remove_circle_outline,
-                                    color: Colors.red,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          );
-                        }),
-                    ],
-                  ),
-                ),
-
-                const SizedBox(height: 22),
-
-                // HEADER
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(20),
-
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [
-                        Color(0xFF0755C9),
-                        Color(0xFF258BFA),
-                      ],
+                // Exercise Name
+                Row(
+                  children: [
+                    const Icon(
+                      Icons.fitness_center,
+                      color: Colors.blueAccent,
+                      size: 30,
                     ),
 
-                    borderRadius: BorderRadius.circular(22),
-                  ),
+                    const SizedBox(width: 12),
 
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-
-                    children: [
-                      const Text(
-                        'BUILD YOUR STRENGTH',
-                        style: TextStyle(
-                          color: Colors.white70,
-                          fontSize: 12,
-                          letterSpacing: 1.2,
-                        ),
-                      ),
-
-                      const SizedBox(height: 8),
-
-                      Text(
-                        '${widget.bodyPart} Training',
+                    Expanded(
+                      child: Text(
+                        exercise['name'] ?? '',
                         style: const TextStyle(
                           color: Colors.white,
-                          fontSize: 25,
+                          fontSize: 18,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
-
-                      const SizedBox(height: 8),
-
-                      const Text(
-                        'Choose your exercises and build your plan.',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 13,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-
-                const SizedBox(height: 25),
-
-                // CHOOSE LEVEL
-                const Text(
-                  'Choose Your Level',
-                  style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-
-                const SizedBox(height: 13),
-
-                Row(
-                  children: levels.map((level) {
-                    final isSelected =
-                        selectedLevel == level;
-
-                    return Expanded(
-                      child: Padding(
-                        padding: const EdgeInsets.only(
-                          right: 7,
-                        ),
-
-                        child: GestureDetector(
-                          onTap: () {
-                            setState(() {
-                              selectedLevel = level;
-                            });
-                          },
-
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              vertical: 12,
-                            ),
-
-                            decoration: BoxDecoration(
-                              color: isSelected
-                                  ? const Color(0xFF1265E8)
-                                  : Colors.white,
-
-                              borderRadius:
-                                  BorderRadius.circular(12),
-
-                              border: Border.all(
-                                color: isSelected
-                                    ? const Color(0xFF1265E8)
-                                    : const Color(0xFFE5EAF3),
-                              ),
-                            ),
-
-                            child: Text(
-                              level,
-                              textAlign: TextAlign.center,
-
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.bold,
-
-                                color: isSelected
-                                    ? Colors.white
-                                    : Colors.black87,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    );
-                  }).toList(),
-                ),
-
-                const SizedBox(height: 25),
-
-                // EXERCISES TITLE
-                Row(
-                  mainAxisAlignment:
-                      MainAxisAlignment.spaceBetween,
-
-                  children: [
-                    const Text(
-                      'Exercises',
-                      style: TextStyle(
-                        fontSize: 21,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-
-                    FutureBuilder<List<WorkoutExercise>>(
-                      future: exercisesFuture,
-
-                      builder: (context, snapshot) {
-                        final count =
-                            snapshot.data?.length ?? 0;
-
-                        return Text(
-                          '$count Workouts',
-                          style: const TextStyle(
-                            color: Colors.grey,
-                            fontSize: 13,
-                          ),
-                        );
-                      },
                     ),
                   ],
                 ),
 
-                const SizedBox(height: 15),
+                const SizedBox(height: 10),
 
-                // READ EXERCISES FROM SQLITE
-                FutureBuilder<List<WorkoutExercise>>(
-                  future: exercisesFuture,
+                // Description
+                Text(
+                  exercise['description'] ?? '',
+                  style: const TextStyle(color: Colors.white70, fontSize: 13),
+                ),
 
-                  builder: (context, snapshot) {
-                    // Loading
-                    if (snapshot.connectionState ==
-                        ConnectionState.waiting) {
-                      return const Padding(
-                        padding: EdgeInsets.all(40),
+                const SizedBox(height: 16),
 
-                        child: Center(
-                          child: CircularProgressIndicator(),
+                // Level Dropdown
+                const Text(
+                  'Workout Level',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+
+                const SizedBox(height: 8),
+
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF101820),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: Colors.white24),
+                  ),
+
+                  child: DropdownButtonHideUnderline(
+                    child: DropdownButton<String>(
+                      value: selectedLevel,
+                      isExpanded: true,
+                      dropdownColor: const Color(0xFF1D2935),
+
+                      style: const TextStyle(color: Colors.white),
+
+                      items: const [
+                        DropdownMenuItem(
+                          value: 'Beginner',
+                          child: Text('Beginner'),
                         ),
-                      );
-                    }
-
-                    // Error
-                    if (snapshot.hasError) {
-                      return Center(
-                        child: Column(
-                          children: [
-                            const Icon(
-                              Icons.error_outline,
-                              color: Colors.red,
-                              size: 45,
-                            ),
-
-                            const SizedBox(height: 10),
-
-                            const Text(
-                              'Error loading exercises',
-                            ),
-
-                            const SizedBox(height: 10),
-
-                            ElevatedButton(
-                              onPressed: refreshExercises,
-                              child: const Text('Try Again'),
-                            ),
-                          ],
+                        DropdownMenuItem(
+                          value: 'Intermediate',
+                          child: Text('Intermediate'),
                         ),
-                      );
-                    }
-
-                    final exercises = snapshot.data ?? [];
-
-                    // Empty
-                    if (exercises.isEmpty) {
-                      return const Center(
-                        child: Padding(
-                          padding: EdgeInsets.all(30),
-
-                          child: Column(
-                            children: [
-                              Icon(
-                                Icons.fitness_center,
-                                size: 55,
-                                color: Colors.grey,
-                              ),
-
-                              SizedBox(height: 12),
-
-                              Text(
-                                'No exercises found',
-                                style: TextStyle(
-                                  color: Colors.grey,
-                                  fontSize: 16,
-                                ),
-                              ),
-                            ],
-                          ),
+                        DropdownMenuItem(
+                          value: 'Advanced',
+                          child: Text('Advanced'),
                         ),
-                      );
-                    }
+                      ],
 
-                    // Exercise List
-                    return Column(
-                      children: exercises.map((exercise) {
-                        final isAdded =
-                            WorkoutPlan.instance.contains(exercise);
+                      onChanged: (value) {
+                        if (value != null) {
+                          onLevelChanged(value);
+                        }
+                      },
+                    ),
+                  ),
+                ),
 
-                        return Container(
-                          margin: const EdgeInsets.only(
-                            bottom: 15,
-                          ),
+                const SizedBox(height: 16),
 
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(18),
-                            border: Border.all(
-                              color: const Color(0xFFE5EAF3),
-                            ),
-                          ),
+                // Sets and Reps
+                if (snapshot.connectionState == ConnectionState.waiting)
+                  const Center(child: CircularProgressIndicator())
+                else if (levelData == null)
+                  const Text(
+                    'Level data not found',
+                    style: TextStyle(color: Colors.orangeAccent),
+                  )
+                else
+                  Row(
+                    children: [
+                      Expanded(child: _infoBox('Sets', sets.toString())),
 
-                          child: InkWell(
-                            borderRadius:
-                                BorderRadius.circular(18),
+                      const SizedBox(width: 12),
 
-                            onTap: () {
-                              openExerciseDetails(exercise);
-                            },
+                      Expanded(child: _infoBox('Reps', reps.toString())),
+                    ],
+                  ),
 
-                            child: Padding(
-                              padding: const EdgeInsets.all(13),
+                const SizedBox(height: 16),
 
-                              child: Row(
-                                children: [
-                                  // EXERCISE ICON
-                                  Container(
-                                    width: 75,
-                                    height: 85,
+                // Buttons
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: levelData == null
+                            ? null
+                            : () {
+                                onDetails(levelData);
+                              },
 
-                                    decoration: BoxDecoration(
-                                      color: const Color(0xFFE8F1FF),
-                                      borderRadius:
-                                          BorderRadius.circular(14),
-                                    ),
+                        icon: const Icon(Icons.info_outline),
 
-                                    child: Icon(
-                                      exercise.icon,
-                                      size: 40,
-                                      color: const Color(0xFF1265E8),
-                                    ),
-                                  ),
+                        label: const Text('Details'),
 
-                                  const SizedBox(width: 13),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: Colors.white,
+                        ),
+                      ),
+                    ),
 
-                                  // EXERCISE INFORMATION
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
+                    const SizedBox(width: 10),
 
-                                      children: [
-                                        Text(
-                                          exercise.name,
-                                          style: const TextStyle(
-                                            fontSize: 14,
-                                            fontWeight: FontWeight.bold,
-                                          ),
-                                        ),
-
-                                        const SizedBox(height: 5),
-
-                                        Text(
-                                          exercise.description,
-                                          style: const TextStyle(
-                                            color: Colors.grey,
-                                            fontSize: 11,
-                                          ),
-                                        ),
-
-                                        const SizedBox(height: 9),
-
-                                        Text(
-                                          '${exercise.sets} • ${exercise.reps}',
-                                          style: const TextStyle(
-                                            fontSize: 11,
-                                            color: Colors.black87,
-                                          ),
-                                        ),
-
-                                        const SizedBox(height: 5),
-
-                                        Text(
-                                          exercise.duration.isEmpty
-                                              ? 'No duration'
-                                              : exercise.duration,
-
-                                          style: const TextStyle(
-                                            fontSize: 11,
-                                            color: Colors.grey,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-
-                                  // ADD / REMOVE BUTTON
-                                  IconButton(
-                                    onPressed: () async {
-                                      if (isAdded) {
-                                        await removeExercise(exercise);
-                                      } else {
-                                        await addExercise(exercise);
-                                      }
-                                    },
-
-                                    icon: Icon(
-                                      isAdded
-                                          ? Icons.check_circle
-                                          : Icons.add_circle_outline,
-
-                                      size: 28,
-
-                                      color: isAdded
-                                          ? Colors.green
-                                          : const Color(0xFF1265E8),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        );
-                      }).toList(),
-                    );
-                  },
+                    IconButton(
+                      tooltip: isAdded
+                          ? 'Remove from Workout Plan'
+                          : 'Add to Workout Plan',
+                      onPressed: () async {
+                        await onToggle();
+                      },
+                      icon: Icon(
+                        isAdded ? Icons.check_circle : Icons.add_circle_outline,
+                        size: 28,
+                        color: isAdded ? Colors.green : const Color(0xFF1265E8),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
-          );
-        },
+          ),
+        );
+      },
+    );
+  }
+
+  // Sets and Reps Box
+  Widget _infoBox(String title, String value) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+
+      decoration: BoxDecoration(
+        color: const Color(0xFF101820),
+        borderRadius: BorderRadius.circular(10),
+      ),
+
+      child: Column(
+        children: [
+          Text(title, style: const TextStyle(color: Colors.white70)),
+
+          const SizedBox(height: 5),
+
+          Text(
+            value,
+            style: const TextStyle(
+              color: Colors.blueAccent,
+              fontSize: 22,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+        ],
       ),
     );
   }

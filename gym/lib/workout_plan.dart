@@ -1,57 +1,9 @@
 
 import 'package:flutter/material.dart';
+
 import 'database/database_helper.dart';
+import 'models/workout_exercise.dart';
 import 'exercise_details_page.dart';
-
-// Exercise Model
-class WorkoutExercise {
-  final int? id;
-  final String name;
-  final String bodyPart;
-  final String description;
-  final String sets;
-  final String reps;
-  final String duration;
-  final IconData icon;
-
-  const WorkoutExercise({
-    this.id,
-    required this.name,
-    required this.bodyPart,
-    required this.description,
-    required this.sets,
-    required this.reps,
-    required this.duration,
-    required this.icon,
-  });
-
-  // Convert SQLite row to WorkoutExercise
-  factory WorkoutExercise.fromMap(Map<String, dynamic> map) {
-    final int durationValue = map['duration'] as int? ?? 0;
-
-    final int iconCode =
-        map['icon_code_point'] as int? ?? Icons.fitness_center.codePoint;
-
-    return WorkoutExercise(
-      id: map['id'] as int?,
-      name: map['name']?.toString() ?? '',
-      bodyPart: map['body_part_name']?.toString() ??
-          map['bodyPart']?.toString() ??
-          '',
-      description: map['description']?.toString() ?? '',
-      sets: map['sets'] == null ? '' : '${map['sets']} Sets',
-      reps: map['reps'] == null || map['reps'] == 0
-          ? ''
-          : '${map['reps']} Reps',
-      duration: durationValue > 0 ? '${durationValue}s' : '',
-   icon: IconData(
-  iconCode,
-  fontFamily: map['icon_font_family'] as String?,
-  fontPackage: map['icon_font_package'] as String?,
-),
-    );
-  }
-}
 
 // Shared Workout Plan
 class WorkoutPlan extends ChangeNotifier {
@@ -175,7 +127,6 @@ class WorkoutBasketButton extends StatelessWidget {
                 color: Colors.black87,
                 size: 27,
               ),
-
               if (count > 0)
                 Positioned(
                   right: -8,
@@ -224,7 +175,6 @@ class WorkoutBasketSheet extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Top handle
               Center(
                 child: Container(
                   width: 45,
@@ -238,7 +188,6 @@ class WorkoutBasketSheet extends StatelessWidget {
 
               const SizedBox(height: 20),
 
-              // Title
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
@@ -261,15 +210,12 @@ class WorkoutBasketSheet extends StatelessWidget {
 
               const SizedBox(height: 15),
 
-              // Loading
               if (WorkoutPlan.instance.isLoading)
                 const Expanded(
                   child: Center(
                     child: CircularProgressIndicator(),
                   ),
                 )
-
-              // Empty Basket
               else if (exercises.isEmpty)
                 const Expanded(
                   child: Center(
@@ -301,8 +247,6 @@ class WorkoutBasketSheet extends StatelessWidget {
                     ),
                   ),
                 )
-
-              // Selected Exercises
               else
                 Expanded(
                   child: ListView.separated(
@@ -315,8 +259,6 @@ class WorkoutBasketSheet extends StatelessWidget {
 
                       return InkWell(
                         borderRadius: BorderRadius.circular(14),
-
-                        // Open Exercise Details
                         onTap: () {
                           Navigator.pop(context);
 
@@ -331,7 +273,6 @@ class WorkoutBasketSheet extends StatelessWidget {
                             ),
                           );
                         },
-
                         child: Container(
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
@@ -340,7 +281,6 @@ class WorkoutBasketSheet extends StatelessWidget {
                           ),
                           child: Row(
                             children: [
-                              // Exercise Icon
                               Container(
                                 width: 50,
                                 height: 50,
@@ -357,7 +297,6 @@ class WorkoutBasketSheet extends StatelessWidget {
 
                               const SizedBox(width: 12),
 
-                              // Exercise Information
                               Expanded(
                                 child: Column(
                                   crossAxisAlignment:
@@ -370,9 +309,7 @@ class WorkoutBasketSheet extends StatelessWidget {
                                         fontSize: 14,
                                       ),
                                     ),
-
                                     const SizedBox(height: 4),
-
                                     Text(
                                       '${exercise.bodyPart} • ${exercise.sets} • ${exercise.reps}',
                                       style: const TextStyle(
@@ -380,11 +317,9 @@ class WorkoutBasketSheet extends StatelessWidget {
                                         fontSize: 11,
                                       ),
                                     ),
-
                                     const SizedBox(height: 3),
-
                                     Text(
-                                      exercise.duration,
+                                      '${exercise.duration}s',
                                       style: const TextStyle(
                                         color: Colors.grey,
                                         fontSize: 11,
@@ -399,7 +334,6 @@ class WorkoutBasketSheet extends StatelessWidget {
                                 color: Colors.grey,
                               ),
 
-                              // Remove Button
                               IconButton(
                                 onPressed: () async {
                                   await WorkoutPlan.instance.remove(
@@ -421,7 +355,6 @@ class WorkoutBasketSheet extends StatelessWidget {
 
               const SizedBox(height: 11),
 
-              // Clear All Button
               if (exercises.isNotEmpty)
                 SizedBox(
                   width: double.infinity,
@@ -431,14 +364,11 @@ class WorkoutBasketSheet extends StatelessWidget {
                     },
                     child: const Text(
                       'Clear All Exercises',
-                      style: TextStyle(
-                        color: Colors.red,
-                      ),
+                      style: TextStyle(color: Colors.red),
                     ),
                   ),
                 ),
 
-              // Close Button
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton(

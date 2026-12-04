@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 
 import 'database/database_helper.dart';
+import 'models/workout_exercise.dart';
 import 'workout_plan.dart';
 
 class ExerciseDetailsPage extends StatefulWidget {
@@ -17,8 +18,7 @@ class ExerciseDetailsPage extends StatefulWidget {
       _ExerciseDetailsPageState();
 }
 
-class _ExerciseDetailsPageState
-    extends State<ExerciseDetailsPage> {
+class _ExerciseDetailsPageState extends State<ExerciseDetailsPage> {
   int completedSets = 0;
 
   late Future<List<Map<String, dynamic>>> stepsFuture;
@@ -28,11 +28,10 @@ class _ExerciseDetailsPageState
   @override
   void initState() {
     super.initState();
-
     stepsFuture = loadExerciseSteps();
   }
 
-  // Get exercise steps from SQLite
+  // Load exercise steps from SQLite
   Future<List<Map<String, dynamic>>> loadExerciseSteps() async {
     final exerciseId = widget.exercise.id;
 
@@ -40,18 +39,14 @@ class _ExerciseDetailsPageState
       return [];
     }
 
-    return await DatabaseHelper.instance.getExerciseSteps(
-      exerciseId,
-    );
+    return DatabaseHelper.instance.getExerciseSteps(exerciseId);
   }
 
   // Get total sets
   int get totalSets {
-    final match = RegExp(r'\d+').firstMatch(
-      widget.exercise.sets,
-    );
-
-    return int.tryParse(match?.group(0) ?? '3') ?? 3;
+    return widget.exercise.sets > 0
+        ? widget.exercise.sets
+        : 3;
   }
 
   // Check if exercise is already added
@@ -68,7 +63,9 @@ class _ExerciseDetailsPageState
     });
 
     try {
-      if (isAdded) {
+      final wasAdded = isAdded;
+
+      if (wasAdded) {
         await WorkoutPlan.instance.remove(widget.exercise);
       } else {
         await WorkoutPlan.instance.add(widget.exercise);
@@ -79,10 +76,18 @@ class _ExerciseDetailsPageState
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            isAdded
-                ? 'Exercise added to your plan'
-                : 'Exercise removed from your plan',
+            wasAdded
+                ? 'Exercise removed from your plan'
+                : 'Exercise added to your plan',
           ),
+        ),
+      );
+    } catch (error) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Error updating workout plan: $error'),
         ),
       );
     } finally {
@@ -116,22 +121,16 @@ class _ExerciseDetailsPageState
 
     return Scaffold(
       backgroundColor: const Color(0xFFF7F8FC),
-
-      // APP BAR
       appBar: AppBar(
         backgroundColor: const Color(0xFFF7F8FC),
         elevation: 0,
-
         leading: IconButton(
           icon: const Icon(
             Icons.arrow_back,
             color: Colors.black,
           ),
-          onPressed: () {
-            Navigator.pop(context);
-          },
+          onPressed: () => Navigator.pop(context),
         ),
-
         title: const Text(
           'Exercise Details',
           style: TextStyle(
@@ -139,35 +138,28 @@ class _ExerciseDetailsPageState
             fontWeight: FontWeight.bold,
           ),
         ),
-
         actions: const [
           WorkoutBasketButton(),
           SizedBox(width: 10),
         ],
       ),
 
-      // BODY
       body: AnimatedBuilder(
         animation: WorkoutPlan.instance,
-
         builder: (context, child) {
           return SingleChildScrollView(
             padding: const EdgeInsets.all(18),
-
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-
               children: [
-                // EXERCISE IMAGE / ICON
+                // Exercise icon
                 Container(
                   width: double.infinity,
                   height: 210,
-
                   decoration: BoxDecoration(
                     color: const Color(0xFFE8F1FF),
                     borderRadius: BorderRadius.circular(22),
                   ),
-
                   child: Icon(
                     exercise.icon,
                     size: 100,
@@ -177,7 +169,7 @@ class _ExerciseDetailsPageState
 
                 const SizedBox(height: 20),
 
-                // EXERCISE NAME
+                // Exercise name
                 Text(
                   exercise.name,
                   style: const TextStyle(
@@ -188,7 +180,7 @@ class _ExerciseDetailsPageState
 
                 const SizedBox(height: 7),
 
-                // BODY PART
+                // Body part
                 Text(
                   exercise.bodyPart,
                   style: const TextStyle(
@@ -200,40 +192,36 @@ class _ExerciseDetailsPageState
 
                 const SizedBox(height: 20),
 
-                // EXERCISE INFORMATION
+                // Exercise information
                 Row(
                   children: [
                     Expanded(
                       child: infoCard(
                         Icons.repeat,
                         'Sets',
-                        exercise.sets.isEmpty
-                            ? 'N/A'
-                            : exercise.sets,
+                        exercise.sets > 0
+                            ? '${exercise.sets}'
+                            : 'N/A',
                       ),
                     ),
-
                     const SizedBox(width: 10),
-
                     Expanded(
                       child: infoCard(
                         Icons.fitness_center,
                         'Reps',
-                        exercise.reps.isEmpty
-                            ? 'N/A'
-                            : exercise.reps,
+                        exercise.reps > 0
+                            ? '${exercise.reps}'
+                            : 'N/A',
                       ),
                     ),
-
                     const SizedBox(width: 10),
-
                     Expanded(
                       child: infoCard(
                         Icons.access_time,
                         'Duration',
-                        exercise.duration.isEmpty
-                            ? 'N/A'
-                            : exercise.duration,
+                        exercise.duration > 0
+                            ? '${exercise.duration}s'
+                            : 'N/A',
                       ),
                     ),
                   ],
@@ -241,7 +229,7 @@ class _ExerciseDetailsPageState
 
                 const SizedBox(height: 25),
 
-                // ABOUT EXERCISE
+                // About exercise
                 const Text(
                   'About Exercise',
                   style: TextStyle(
@@ -256,7 +244,6 @@ class _ExerciseDetailsPageState
                   exercise.description.isEmpty
                       ? 'No description available.'
                       : exercise.description,
-
                   style: const TextStyle(
                     color: Colors.black54,
                     fontSize: 14,
@@ -266,7 +253,7 @@ class _ExerciseDetailsPageState
 
                 const SizedBox(height: 25),
 
-                // HOW TO PERFORM
+                // How to perform
                 const Text(
                   'How to Perform',
                   style: TextStyle(
@@ -277,12 +264,9 @@ class _ExerciseDetailsPageState
 
                 const SizedBox(height: 12),
 
-                // READ STEPS FROM SQLITE
                 FutureBuilder<List<Map<String, dynamic>>>(
                   future: stepsFuture,
-
                   builder: (context, snapshot) {
-                    // Loading
                     if (snapshot.connectionState ==
                         ConnectionState.waiting) {
                       return const Center(
@@ -293,29 +277,23 @@ class _ExerciseDetailsPageState
                       );
                     }
 
-                    // Error
                     if (snapshot.hasError) {
                       return const Text(
                         'Error loading exercise steps.',
-                        style: TextStyle(
-                          color: Colors.red,
-                        ),
+                        style: TextStyle(color: Colors.red),
                       );
                     }
 
                     final steps = snapshot.data ?? [];
 
-                    // No Steps
                     if (steps.isEmpty) {
                       return Container(
                         width: double.infinity,
                         padding: const EdgeInsets.all(16),
-
                         decoration: BoxDecoration(
                           color: Colors.white,
                           borderRadius: BorderRadius.circular(15),
                         ),
-
                         child: const Text(
                           'No instructions available for this exercise yet.',
                           style: TextStyle(
@@ -326,7 +304,6 @@ class _ExerciseDetailsPageState
                       );
                     }
 
-                    // Display Steps
                     return Column(
                       children: steps.map((step) {
                         return instructionItem(
@@ -341,7 +318,7 @@ class _ExerciseDetailsPageState
 
                 const SizedBox(height: 25),
 
-                // WORKOUT PROGRESS
+                // Workout progress
                 const Text(
                   'Your Workout',
                   style: TextStyle(
@@ -355,20 +332,16 @@ class _ExerciseDetailsPageState
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.all(18),
-
                   decoration: BoxDecoration(
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(18),
                   ),
-
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
-
                     children: [
                       Row(
                         mainAxisAlignment:
                             MainAxisAlignment.spaceBetween,
-
                         children: [
                           const Text(
                             'Completed Sets',
@@ -376,10 +349,8 @@ class _ExerciseDetailsPageState
                               fontWeight: FontWeight.bold,
                             ),
                           ),
-
                           Text(
                             '$completedSets / $totalSets',
-
                             style: const TextStyle(
                               color: Color(0xFF1265E8),
                               fontWeight: FontWeight.bold,
@@ -390,44 +361,31 @@ class _ExerciseDetailsPageState
 
                       const SizedBox(height: 13),
 
-                      // PROGRESS BAR
                       LinearProgressIndicator(
-                        value: totalSets == 0
-                            ? 0
-                            : completedSets / totalSets,
-
+                        value: completedSets / totalSets,
                         minHeight: 9,
-
                         backgroundColor: Colors.grey.shade200,
-
                         valueColor:
                             const AlwaysStoppedAnimation<Color>(
                           Color(0xFF1265E8),
                         ),
-
                         borderRadius: BorderRadius.circular(10),
                       ),
 
                       const SizedBox(height: 18),
 
-                      // COMPLETE SET BUTTON
                       SizedBox(
                         width: double.infinity,
-
                         child: ElevatedButton(
                           onPressed: completedSets < totalSets
                               ? completeSet
                               : null,
-
                           style: ElevatedButton.styleFrom(
                             backgroundColor:
                                 const Color(0xFF1265E8),
-
                             foregroundColor: Colors.white,
-
                             padding: const EdgeInsets.all(14),
                           ),
-
                           child: Text(
                             completedSets < totalSets
                                 ? 'Complete Set'
@@ -438,14 +396,11 @@ class _ExerciseDetailsPageState
 
                       const SizedBox(height: 8),
 
-                      // RESET BUTTON
                       if (completedSets > 0)
                         Center(
                           child: TextButton(
                             onPressed: resetSets,
-                            child: const Text(
-                              'Reset Progress',
-                            ),
+                            child: const Text('Reset Progress'),
                           ),
                         ),
                     ],
@@ -454,15 +409,13 @@ class _ExerciseDetailsPageState
 
                 const SizedBox(height: 20),
 
-                // ADD / REMOVE FROM PLAN
+                // Add or remove from plan
                 SizedBox(
                   width: double.infinity,
-
                   child: OutlinedButton.icon(
                     onPressed: isUpdatingPlan
                         ? null
                         : addOrRemoveExercise,
-
                     icon: isUpdatingPlan
                         ? const SizedBox(
                             width: 18,
@@ -476,18 +429,15 @@ class _ExerciseDetailsPageState
                                 ? Icons.remove_circle_outline
                                 : Icons.add_circle_outline,
                           ),
-
                     label: Text(
                       isAdded
                           ? 'Remove from My Plan'
                           : 'Add to My Plan',
                     ),
-
                     style: OutlinedButton.styleFrom(
                       foregroundColor: isAdded
                           ? Colors.red
                           : const Color(0xFF1265E8),
-
                       padding: const EdgeInsets.all(14),
                     ),
                   ),
@@ -502,7 +452,7 @@ class _ExerciseDetailsPageState
     );
   }
 
-  // INFORMATION CARD
+  // Information card
   Widget infoCard(
     IconData icon,
     String title,
@@ -513,12 +463,10 @@ class _ExerciseDetailsPageState
         vertical: 15,
         horizontal: 8,
       ),
-
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(15),
       ),
-
       child: Column(
         children: [
           Icon(
@@ -526,9 +474,7 @@ class _ExerciseDetailsPageState
             color: const Color(0xFF1265E8),
             size: 23,
           ),
-
           const SizedBox(height: 8),
-
           Text(
             title,
             style: const TextStyle(
@@ -536,13 +482,10 @@ class _ExerciseDetailsPageState
               fontSize: 11,
             ),
           ),
-
           const SizedBox(height: 5),
-
           Text(
             value,
             textAlign: TextAlign.center,
-
             style: const TextStyle(
               fontWeight: FontWeight.bold,
               fontSize: 12,
@@ -553,7 +496,7 @@ class _ExerciseDetailsPageState
     );
   }
 
-  // INSTRUCTION ITEM
+  // Instruction item
   Widget instructionItem(
     String number,
     String title,
@@ -561,32 +504,24 @@ class _ExerciseDetailsPageState
   ) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 13),
-
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
-
         children: [
           CircleAvatar(
             radius: 16,
-
             backgroundColor: const Color(0xFFE8F1FF),
-
             child: Text(
               number,
-
               style: const TextStyle(
                 color: Color(0xFF1265E8),
                 fontWeight: FontWeight.bold,
               ),
             ),
           ),
-
           const SizedBox(width: 12),
-
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-
               children: [
                 Text(
                   title,
@@ -594,12 +529,9 @@ class _ExerciseDetailsPageState
                     fontWeight: FontWeight.bold,
                   ),
                 ),
-
                 const SizedBox(height: 4),
-
                 Text(
                   description,
-
                   style: const TextStyle(
                     color: Colors.grey,
                     fontSize: 11,
