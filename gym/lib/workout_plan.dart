@@ -355,7 +355,7 @@ class WorkoutBasketSheet extends StatelessWidget {
                   style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFF1265E8),
                     foregroundColor: Colors.white,
-                    padding: const EdgeInsets.all(14),
+                    padding: const EdgeInsets.all(15),
                   ),
                   child: const Text('Close'),
                 ),
