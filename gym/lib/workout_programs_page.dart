@@ -162,11 +162,11 @@ class _WorkoutProgramsPageState extends State<WorkoutProgramsPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF101820),
+      backgroundColor: const Color(0xFFF7F8FC),
 
       appBar: AppBar(
-        backgroundColor: const Color(0xFF101820),
-        foregroundColor: Colors.white,
+        backgroundColor: const Color(0xFFF7F8FC),
+        foregroundColor: Colors.black,
         title: Text(
           '${widget.bodyPart} Workout',
           style: const TextStyle(fontWeight: FontWeight.bold),
@@ -179,7 +179,7 @@ class _WorkoutProgramsPageState extends State<WorkoutProgramsPage> {
           ? const Center(
               child: Text(
                 'No exercises found',
-                style: TextStyle(color: Colors.white, fontSize: 16),
+                style: TextStyle(color: Colors.black87, fontSize: 16),
               ),
             )
           : AnimatedBuilder(
@@ -269,10 +269,12 @@ class ExerciseCard extends StatelessWidget {
         final reps = levelData?['reps'] ?? 0;
 
         return Card(
-          color: const Color(0xFF1D2935),
+          color: Colors.white,
+          elevation: 0,
           margin: const EdgeInsets.only(bottom: 16),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
+            side: const BorderSide(color: Color(0xFFE5EAF3)),
           ),
 
           child: Padding(
@@ -286,7 +288,7 @@ class ExerciseCard extends StatelessWidget {
                   children: [
                     const Icon(
                       Icons.fitness_center,
-                      color: Colors.blueAccent,
+                      color: Color(0xFF1265E8),
                       size: 30,
                     ),
 
@@ -296,7 +298,7 @@ class ExerciseCard extends StatelessWidget {
                       child: Text(
                         exercise['name'] ?? '',
                         style: const TextStyle(
-                          color: Colors.white,
+                          color: Colors.black87,
                           fontSize: 18,
                           fontWeight: FontWeight.bold,
                         ),
@@ -310,7 +312,7 @@ class ExerciseCard extends StatelessWidget {
                 // Description
                 Text(
                   exercise['description'] ?? '',
-                  style: const TextStyle(color: Colors.white70, fontSize: 13),
+                  style: const TextStyle(color: Colors.black54, fontSize: 13),
                 ),
 
                 const SizedBox(height: 16),
@@ -319,7 +321,7 @@ class ExerciseCard extends StatelessWidget {
                 const Text(
                   'Workout Level',
                   style: TextStyle(
-                    color: Colors.white,
+                    color: Colors.black87,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
@@ -330,7 +332,7 @@ class ExerciseCard extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 12),
 
                   decoration: BoxDecoration(
-                    color: const Color(0xFF101820),
+                    color: const Color(0xFFF7F8FC),
                     borderRadius: BorderRadius.circular(10),
                     border: Border.all(color: Colors.white24),
                   ),
@@ -339,9 +341,9 @@ class ExerciseCard extends StatelessWidget {
                     child: DropdownButton<String>(
                       value: selectedLevel,
                       isExpanded: true,
-                      dropdownColor: const Color(0xFF1D2935),
+                      dropdownColor: Colors.white,
 
-                      style: const TextStyle(color: Colors.white),
+                      style: const TextStyle(color: Colors.black87),
 
                       items: const [
                         DropdownMenuItem(
@@ -375,7 +377,7 @@ class ExerciseCard extends StatelessWidget {
                 else if (levelData == null)
                   const Text(
                     'Level data not found',
-                    style: TextStyle(color: Colors.orangeAccent),
+                    style: TextStyle(color: Colors.deepOrange),
                   )
                 else
                   Row(
@@ -406,7 +408,7 @@ class ExerciseCard extends StatelessWidget {
                         label: const Text('Details'),
 
                         style: OutlinedButton.styleFrom(
-                          foregroundColor: Colors.white,
+                          foregroundColor: const Color(0xFF1265E8),
                         ),
                       ),
                     ),
@@ -442,20 +444,20 @@ class ExerciseCard extends StatelessWidget {
       padding: const EdgeInsets.all(12),
 
       decoration: BoxDecoration(
-        color: const Color(0xFF101820),
+        color: const Color(0xFFE8F1FF),
         borderRadius: BorderRadius.circular(10),
       ),
 
       child: Column(
         children: [
-          Text(title, style: const TextStyle(color: Colors.white70)),
+          Text(title, style: const TextStyle(color: Colors.black54)),
 
           const SizedBox(height: 5),
 
           Text(
             value,
             style: const TextStyle(
-              color: Colors.blueAccent,
+              color: Color(0xFF1265E8),
               fontSize: 22,
               fontWeight: FontWeight.bold,
             ),

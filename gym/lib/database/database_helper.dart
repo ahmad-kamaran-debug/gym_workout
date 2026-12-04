@@ -1,4 +1,3 @@
-
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
 
@@ -6,8 +5,7 @@ class DatabaseHelper {
   // 1. Singleton
   DatabaseHelper._privateConstructor();
 
-  static final DatabaseHelper instance =
-      DatabaseHelper._privateConstructor();
+  static final DatabaseHelper instance = DatabaseHelper._privateConstructor();
 
   // 2. Database
   static Database? _database;
@@ -47,7 +45,6 @@ class DatabaseHelper {
 
   // 4. Create All Tables
   Future<void> _ensureDatabaseTables(Database db) async {
-
     // Body Parts Table
     await db.execute('''
       CREATE TABLE IF NOT EXISTS body_parts (
@@ -159,7 +156,6 @@ class DatabaseHelper {
 
   // 6. Insert Exercises
   Future<void> _insertExercises(Database db) async {
-
     final exercises = [
       // Chest
       {
@@ -323,18 +319,14 @@ class DatabaseHelper {
 
       if (bodyPart.isEmpty) continue;
 
-      await db.insert(
-        'exercises',
-        {
-          'body_part_id': bodyPart.first['id'],
-          'name': exercise['name'],
-          'description': exercise['description'],
-          'sets': exercise['sets'],
-          'reps': exercise['reps'],
-          'duration': exercise['duration'] ?? 0,
-        },
-        conflictAlgorithm: ConflictAlgorithm.ignore,
-      );
+      await db.insert('exercises', {
+        'body_part_id': bodyPart.first['id'],
+        'name': exercise['name'],
+        'description': exercise['description'],
+        'sets': exercise['sets'],
+        'reps': exercise['reps'],
+        'duration': exercise['duration'] ?? 0,
+      }, conflictAlgorithm: ConflictAlgorithm.ignore);
     }
   }
 
@@ -367,8 +359,7 @@ class DatabaseHelper {
       },
       {
         'title': 'Push Up',
-        'description':
-            'Push your body upward until your arms are straight.',
+        'description': 'Push your body upward until your arms are straight.',
         'step_number': 3,
       },
     ];
@@ -382,13 +373,7 @@ class DatabaseHelper {
       );
 
       if (existing.isEmpty) {
-        await db.insert(
-          'exercise_steps',
-          {
-            'exercise_id': exerciseId,
-            ...step,
-          },
-        );
+        await db.insert('exercise_steps', {'exercise_id': exerciseId, ...step});
       }
     }
   }
@@ -402,38 +387,26 @@ class DatabaseHelper {
     for (final exercise in exercises) {
       final exerciseId = exercise['id'] as int;
 
-      batch.insert(
-        'workout_levels',
-        {
-          'exercise_id': exerciseId,
-          'level': 'Beginner',
-          'sets': 2,
-          'reps': 8,
-        },
-        conflictAlgorithm: ConflictAlgorithm.ignore,
-      );
+      batch.insert('workout_levels', {
+        'exercise_id': exerciseId,
+        'level': 'Beginner',
+        'sets': 2,
+        'reps': 8,
+      }, conflictAlgorithm: ConflictAlgorithm.ignore);
 
-      batch.insert(
-        'workout_levels',
-        {
-          'exercise_id': exerciseId,
-          'level': 'Intermediate',
-          'sets': 3,
-          'reps': 12,
-        },
-        conflictAlgorithm: ConflictAlgorithm.ignore,
-      );
+      batch.insert('workout_levels', {
+        'exercise_id': exerciseId,
+        'level': 'Intermediate',
+        'sets': 3,
+        'reps': 12,
+      }, conflictAlgorithm: ConflictAlgorithm.ignore);
 
-      batch.insert(
-        'workout_levels',
-        {
-          'exercise_id': exerciseId,
-          'level': 'Advanced',
-          'sets': 4,
-          'reps': 15,
-        },
-        conflictAlgorithm: ConflictAlgorithm.ignore,
-      );
+      batch.insert('workout_levels', {
+        'exercise_id': exerciseId,
+        'level': 'Advanced',
+        'sets': 4,
+        'reps': 15,
+      }, conflictAlgorithm: ConflictAlgorithm.ignore);
     }
 
     await batch.commit(noResult: true);
@@ -447,9 +420,7 @@ class DatabaseHelper {
   }
 
   // 10. Get Body Part By Name
-  Future<Map<String, dynamic>?> getBodyPartByName(
-    String name,
-  ) async {
+  Future<Map<String, dynamic>?> getBodyPartByName(String name) async {
     final db = await database;
 
     final result = await db.query(
@@ -465,9 +436,7 @@ class DatabaseHelper {
   }
 
   // 11. Insert Body Part
-  Future<int> insertBodyPart(
-    Map<String, dynamic> data,
-  ) async {
+  Future<int> insertBodyPart(Map<String, dynamic> data) async {
     final db = await database;
 
     return await db.insert(
@@ -504,9 +473,7 @@ class DatabaseHelper {
   }
 
   // 14. Insert Exercise
-  Future<int> insertExercise(
-    Map<String, dynamic> data,
-  ) async {
+  Future<int> insertExercise(Map<String, dynamic> data) async {
     final db = await database;
 
     return await db.insert(
@@ -536,21 +503,14 @@ class DatabaseHelper {
   }
 
   // 16. Insert Exercise Step
-  Future<int> insertExerciseStep(
-    Map<String, dynamic> data,
-  ) async {
+  Future<int> insertExerciseStep(Map<String, dynamic> data) async {
     final db = await database;
 
-    return await db.insert(
-      'exercise_steps',
-      data,
-    );
+    return await db.insert('exercise_steps', data);
   }
 
   // 17. Get Exercise Steps
-  Future<List<Map<String, dynamic>>> getExerciseSteps(
-    int exerciseId,
-  ) async {
+  Future<List<Map<String, dynamic>>> getExerciseSteps(int exerciseId) async {
     final db = await database;
 
     return await db.query(
@@ -598,12 +558,7 @@ class DatabaseHelper {
   Future<int> addToWorkoutPlan(int exerciseId) async {
     final db = await database;
 
-    return await db.insert(
-      'workout_plan_items',
-      {
-        'exercise_id': exerciseId,
-      },
-    );
+    return await db.insert('workout_plan_items', {'exercise_id': exerciseId});
   }
 
   // 21. Get Workout Plan
@@ -629,14 +584,14 @@ class DatabaseHelper {
     ''');
   }
 
-  // 22. Remove Exercise From Workout Plan
-  Future<int> removeFromWorkoutPlan(int planItemId) async {
+  // 22. Remove an exercise from the workout plan
+  Future<int> removeExerciseFromWorkoutPlan(int exerciseId) async {
     final db = await database;
 
     return await db.delete(
       'workout_plan_items',
-      where: 'id = ?',
-      whereArgs: [planItemId],
+      where: 'exercise_id = ?',
+      whereArgs: [exerciseId],
     );
   }
 

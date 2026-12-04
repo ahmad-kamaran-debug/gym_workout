@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 
 import 'database/database_helper.dart';
@@ -29,9 +28,7 @@ class WorkoutPlan extends ChangeNotifier {
 
       exercises
         ..clear()
-        ..addAll(
-          rows.map((row) => WorkoutExercise.fromMap(row)),
-        );
+        ..addAll(rows.map((row) => WorkoutExercise.fromMap(row)));
     } finally {
       isLoading = false;
       notifyListeners();
@@ -43,8 +40,7 @@ class WorkoutPlan extends ChangeNotifier {
     return exercises.any(
       (item) =>
           item.id == exercise.id ||
-          (item.name == exercise.name &&
-              item.bodyPart == exercise.bodyPart),
+          (item.name == exercise.name && item.bodyPart == exercise.bodyPart),
     );
   }
 
@@ -72,15 +68,14 @@ class WorkoutPlan extends ChangeNotifier {
     if (exercise.id == null) {
       exercises.removeWhere(
         (item) =>
-            item.name == exercise.name &&
-            item.bodyPart == exercise.bodyPart,
+            item.name == exercise.name && item.bodyPart == exercise.bodyPart,
       );
 
       notifyListeners();
       return;
     }
 
-    await DatabaseHelper.instance.removeFromWorkoutPlan(exercise.id!);
+    await DatabaseHelper.instance.removeExerciseFromWorkoutPlan(exercise.id!);
 
     await load();
   }
@@ -168,9 +163,7 @@ class WorkoutBasketSheet extends StatelessWidget {
           padding: const EdgeInsets.all(20),
           decoration: const BoxDecoration(
             color: Colors.white,
-            borderRadius: BorderRadius.vertical(
-              top: Radius.circular(25),
-            ),
+            borderRadius: BorderRadius.vertical(top: Radius.circular(25)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -193,10 +186,7 @@ class WorkoutBasketSheet extends StatelessWidget {
                 children: [
                   const Text(
                     'My Workout Plan',
-                    style: TextStyle(
-                      fontSize: 21,
-                      fontWeight: FontWeight.bold,
-                    ),
+                    style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold),
                   ),
                   Text(
                     '${exercises.length} Selected',
@@ -212,9 +202,7 @@ class WorkoutBasketSheet extends StatelessWidget {
 
               if (WorkoutPlan.instance.isLoading)
                 const Expanded(
-                  child: Center(
-                    child: CircularProgressIndicator(),
-                  ),
+                  child: Center(child: CircularProgressIndicator()),
                 )
               else if (exercises.isEmpty)
                 const Expanded(
@@ -230,18 +218,12 @@ class WorkoutBasketSheet extends StatelessWidget {
                         SizedBox(height: 12),
                         Text(
                           'Your workout plan is empty',
-                          style: TextStyle(
-                            color: Colors.grey,
-                            fontSize: 16,
-                          ),
+                          style: TextStyle(color: Colors.grey, fontSize: 16),
                         ),
                         SizedBox(height: 5),
                         Text(
                           'Add exercises using the + button',
-                          style: TextStyle(
-                            color: Colors.grey,
-                            fontSize: 12,
-                          ),
+                          style: TextStyle(color: Colors.grey, fontSize: 12),
                         ),
                       ],
                     ),
@@ -266,9 +248,7 @@ class WorkoutBasketSheet extends StatelessWidget {
                             context,
                             MaterialPageRoute(
                               builder: (context) {
-                                return ExerciseDetailsPage(
-                                  exercise: exercise,
-                                );
+                                return ExerciseDetailsPage(exercise: exercise);
                               },
                             ),
                           );
@@ -299,8 +279,7 @@ class WorkoutBasketSheet extends StatelessWidget {
 
                               Expanded(
                                 child: Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.start,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
                                       exercise.name,
@@ -336,9 +315,7 @@ class WorkoutBasketSheet extends StatelessWidget {
 
                               IconButton(
                                 onPressed: () async {
-                                  await WorkoutPlan.instance.remove(
-                                    exercise,
-                                  );
+                                  await WorkoutPlan.instance.remove(exercise);
                                 },
                                 icon: const Icon(
                                   Icons.delete_outline,
