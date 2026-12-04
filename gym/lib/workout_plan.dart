@@ -342,8 +342,8 @@ class WorkoutBasketSheet extends StatelessWidget {
                             children: [
                               // Exercise Icon
                               Container(
-                                width: 48,
-                                height: 48,
+                                width: 50,
+                                height: 50,
                                 decoration: BoxDecoration(
                                   color: const Color(0xFFE8F1FF),
                                   borderRadius: BorderRadius.circular(12),
@@ -419,7 +419,7 @@ class WorkoutBasketSheet extends StatelessWidget {
                   ),
                 ),
 
-              const SizedBox(height: 12),
+              const SizedBox(height: 11),
 
               // Clear All Button
               if (exercises.isNotEmpty)
