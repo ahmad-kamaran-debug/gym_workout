@@ -5,6 +5,11 @@ import '../models/workout_exercise.dart';
 import 'exercise_details_page.dart';
 import 'workout_plan.dart';
 
+const _blue = Color(0xFF1265E8);
+const _ink = Color(0xFF17243B);
+const _muted = Color(0xFF65718A);
+const _page = Color(0xFFF7F8FC);
+
 class WorkoutProgramsPage extends StatefulWidget {
   final String bodyPart;
 
@@ -15,13 +20,8 @@ class WorkoutProgramsPage extends StatefulWidget {
 }
 
 class _WorkoutProgramsPageState extends State<WorkoutProgramsPage> {
-  // Exercises from SQLite
   List<Map<String, dynamic>> exercises = [];
-
-  // Selected levels for each exercise
-  final Map<int, String> selectedLevels = {};
-
-  // Loading state
+  String selectedLevel = 'Beginner';
   bool isLoading = true;
 
   @override
@@ -30,407 +30,552 @@ class _WorkoutProgramsPageState extends State<WorkoutProgramsPage> {
     loadExercises();
   }
 
-  // 1. Load Exercises
   Future<void> loadExercises() async {
-    setState(() {
-      isLoading = true;
-    });
-
     try {
-      final data = await DatabaseHelper.instance.getExercisesByBodyPart(
+      final rows = await DatabaseHelper.instance.getExercisesByBodyPart(
         widget.bodyPart,
       );
-
       if (!mounted) return;
-
       setState(() {
-        exercises = data;
-
-        // Set default level for each exercise
-        for (final exercise in exercises) {
-          final id = exercise['id'] as int;
-
-          selectedLevels.putIfAbsent(id, () => 'Beginner');
-        }
-
+        exercises = rows;
         isLoading = false;
       });
-    } catch (e) {
+    } catch (error) {
       if (!mounted) return;
-
-      setState(() {
-        isLoading = false;
-      });
-
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Error loading exercises: $e')));
+      setState(() => isLoading = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not load exercises: $error')),
+      );
     }
   }
 
-  // 2. Get Level Data
-  Future<Map<String, dynamic>?> getLevelData(
-    int exerciseId,
-    String level,
-  ) async {
-    return await DatabaseHelper.instance.getExerciseLevel(exerciseId, level);
+  Future<Map<String, dynamic>?> getLevelData(int exerciseId, String level) {
+    return DatabaseHelper.instance.getExerciseLevel(exerciseId, level);
   }
 
-  // 3. Change Exercise Level
-  Future<void> changeLevel(int exerciseId, String level) async {
-    setState(() {
-      selectedLevels[exerciseId] = level;
-    });
-  }
-
-  // 4. Add or remove an exercise from the workout plan
-  Future<void> toggleExercise(
-    Map<String, dynamic> exercise,
-    String level,
-  ) async {
+  Future<void> toggleExercise(Map<String, dynamic> row, String level) async {
     try {
-      final exerciseId = exercise['id'] as int;
-      final levelData = await getLevelData(exerciseId, level);
+      final levelData = await getLevelData(row['id'] as int, level);
       if (levelData == null) return;
 
-      final workoutExercise = _toWorkoutExercise(exercise, levelData);
-      final isAdded = WorkoutPlan.instance.contains(workoutExercise);
-
-      if (isAdded) {
-        await WorkoutPlan.instance.remove(workoutExercise);
+      final exercise = _toWorkoutExercise(row, levelData);
+      final wasAdded = WorkoutPlan.instance.contains(exercise);
+      if (wasAdded) {
+        await WorkoutPlan.instance.remove(exercise);
       } else {
-        await WorkoutPlan.instance.add(workoutExercise);
+        await WorkoutPlan.instance.add(exercise);
       }
 
       if (!mounted) return;
-
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            isAdded
-                ? 'Exercise removed from Workout Plan'
-                : 'Exercise added to Workout Plan',
+            wasAdded ? 'Removed from your plan' : 'Added to your plan',
           ),
-          duration: Duration(seconds: 2),
+          duration: const Duration(seconds: 2),
         ),
       );
-    } catch (e) {
+    } catch (error) {
       if (!mounted) return;
-
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Error adding exercise: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not update your plan: $error')),
+      );
     }
   }
 
-  // 5. Open Exercise Details
   void openExerciseDetails(
-    Map<String, dynamic> exercise,
+    Map<String, dynamic> row,
     Map<String, dynamic> levelData,
   ) {
-    final workoutExercise = _toWorkoutExercise(exercise, levelData);
-
     Navigator.push(
       context,
-      MaterialPageRoute(
-        builder: (context) {
-          return ExerciseDetailsPage(exercise: workoutExercise);
-        },
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            ExerciseDetailsPage(exercise: _toWorkoutExercise(row, levelData)),
       ),
     );
   }
 
   WorkoutExercise _toWorkoutExercise(
-    Map<String, dynamic> exercise,
+    Map<String, dynamic> row,
     Map<String, dynamic> levelData,
   ) {
     return WorkoutExercise(
-      id: exercise['id'] as int,
-      name: exercise['name'] as String,
-      description: exercise['description'] as String? ?? '',
-      sets: levelData['sets'] as int,
-      reps: levelData['reps'] as int,
-      duration: exercise['duration'] as int? ?? 0,
+      id: row['id'] as int,
+      name: row['name'] as String,
+      description: row['description'] as String? ?? '',
+      sets: (levelData['sets'] as num?)?.toInt() ?? 0,
+      reps: (levelData['reps'] as num?)?.toInt() ?? 0,
+      duration: (row['duration'] as num?)?.toInt() ?? 0,
       iconCodePoint:
-          exercise['icon_code_point'] as int? ?? Icons.fitness_center.codePoint,
-      iconFontFamily:
-          exercise['icon_font_family'] as String? ?? 'MaterialIcons',
-      iconFontPackage: exercise['icon_font_package'] as String?,
+          (row['icon_code_point'] as num?)?.toInt() ??
+          Icons.fitness_center.codePoint,
+      iconFontFamily: row['icon_font_family'] as String? ?? 'MaterialIcons',
+      iconFontPackage: row['icon_font_package'] as String?,
     );
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F8FC),
-
-      appBar: AppBar(
-        backgroundColor: const Color(0xFFF7F8FC),
-        foregroundColor: Colors.black,
-        title: Text(
-          '${widget.bodyPart} Workout',
-          style: const TextStyle(fontWeight: FontWeight.bold),
-        ),
-      ),
-
+      backgroundColor: _page,
       body: isLoading
-          ? const Center(child: CircularProgressIndicator())
-          : exercises.isEmpty
-          ? const Center(
-              child: Text(
-                'No exercises found',
-                style: TextStyle(color: Colors.black87, fontSize: 16),
-              ),
-            )
+          ? const Center(child: CircularProgressIndicator(color: _blue))
           : AnimatedBuilder(
               animation: WorkoutPlan.instance,
-              builder: (context, child) => ListView.builder(
-                padding: const EdgeInsets.all(16),
-                itemCount: exercises.length,
-                itemBuilder: (context, index) {
-                  final exercise = exercises[index];
-
-                  final exerciseId = exercise['id'] as int;
-
-                  final selectedLevel =
-                      selectedLevels[exerciseId] ?? 'Beginner';
-                  final isAdded = WorkoutPlan.instance.exercises.any(
-                    (item) => item.id == exerciseId,
-                  );
-
-                  return ExerciseCard(
-                    exercise: exercise,
-                    selectedLevel: selectedLevel,
-                    isAdded: isAdded,
-
-                    onLevelChanged: (level) {
-                      changeLevel(exerciseId, level);
-                    },
-
-                    onToggle: () async {
-                      await toggleExercise(exercise, selectedLevel);
-                    },
-
-                    onDetails: (levelData) {
-                      openExerciseDetails(exercise, levelData);
-                    },
-
-                    getLevelData: (level) {
-                      return getLevelData(exerciseId, level);
-                    },
-                  );
-                },
+              builder: (context, _) => CustomScrollView(
+                slivers: [
+                  SliverToBoxAdapter(child: _buildHero(context)),
+                  SliverToBoxAdapter(child: _buildWorkoutContent()),
+                ],
               ),
             ),
     );
   }
+
+  Widget _buildHero(BuildContext context) {
+    final topInset = MediaQuery.paddingOf(context).top;
+    return Container(
+      height: 390 + topInset,
+      padding: EdgeInsets.fromLTRB(24, topInset + 10, 24, 34),
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF07152C), Color(0xFF152B4A), Color(0xFF263B59)],
+        ),
+      ),
+      child: Stack(
+        children: [
+          if (widget.bodyPart.toLowerCase() == 'chest')
+            Positioned.fill(
+              child: Image.asset(
+                'assets/images/chest_hero.jpg',
+                fit: BoxFit.cover,
+                alignment: Alignment.centerRight,
+              ),
+            ),
+          Positioned.fill(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.centerLeft,
+                  end: Alignment.centerRight,
+                  colors: [
+                    const Color(0xF807152C),
+                    const Color(0xB807152C),
+                    const Color(0x3015254A),
+                  ],
+                  stops: const [0, 0.48, 1],
+                ),
+              ),
+            ),
+          ),
+          if (widget.bodyPart.toLowerCase() != 'chest')
+            Positioned(
+              right: -34,
+              bottom: 8,
+              child: Icon(
+                _bodyPartIcon(widget.bodyPart),
+                size: 270,
+                color: Colors.white.withValues(alpha: 0.08),
+              ),
+            ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  _roundHeroButton(
+                    icon: Icons.arrow_back_ios_new,
+                    onPressed: () => Navigator.pop(context),
+                  ),
+                  _roundHeroButton(icon: Icons.more_vert, onPressed: () {}),
+                ],
+              ),
+              const Spacer(),
+              Icon(
+                _bodyPartIcon(widget.bodyPart),
+                size: 54,
+                color: Colors.white,
+              ),
+              const SizedBox(height: 10),
+              Text(
+                widget.bodyPart,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 43,
+                  height: 1,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              const Text(
+                'Workout',
+                style: TextStyle(
+                  color: _blue,
+                  fontSize: 46,
+                  height: 1.08,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                'Build a stronger ${widget.bodyPart.toLowerCase()}\nwith these proven exercises!',
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 17,
+                  height: 1.35,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _roundHeroButton({
+    required IconData icon,
+    required VoidCallback onPressed,
+  }) {
+    return Material(
+      color: Colors.white,
+      shape: const CircleBorder(),
+      child: IconButton(
+        onPressed: onPressed,
+        icon: Icon(icon, color: _ink, size: 22),
+      ),
+    );
+  }
+
+  Widget _buildWorkoutContent() {
+    return Container(
+      transform: Matrix4.translationValues(0, -24, 0),
+      padding: const EdgeInsets.fromLTRB(20, 30, 20, 28),
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(34)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              _levelChip('Beginner', Icons.bolt),
+              const SizedBox(width: 8),
+              _levelChip('Intermediate', Icons.bar_chart),
+              const SizedBox(width: 8),
+              _levelChip('Advanced', Icons.star),
+            ],
+          ),
+          const SizedBox(height: 26),
+          Row(
+            children: [
+              Container(
+                width: 5,
+                height: 30,
+                decoration: BoxDecoration(
+                  color: _blue,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+              ),
+              const SizedBox(width: 12),
+              const Expanded(
+                child: Text(
+                  'Exercises',
+                  style: TextStyle(
+                    color: _ink,
+                    fontSize: 24,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              Text(
+                '${exercises.length} Workouts',
+                style: const TextStyle(
+                  color: _muted,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          if (exercises.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 30),
+              child: Center(
+                child: Text(
+                  'No exercises found',
+                  style: TextStyle(color: _muted),
+                ),
+              ),
+            )
+          else
+            ...exercises.asMap().entries.map((entry) {
+              final row = entry.value;
+              final exerciseId = row['id'] as int;
+              final isAdded = WorkoutPlan.instance.exercises.any(
+                (item) => item.id == exerciseId,
+              );
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: _ExerciseCard(
+                  index: entry.key + 1,
+                  row: row,
+                  selectedLevel: selectedLevel,
+                  isAdded: isAdded,
+                  getLevelData: (level) => getLevelData(exerciseId, level),
+                  onOpen: (levelData) => openExerciseDetails(row, levelData),
+                  onToggle: () => toggleExercise(row, selectedLevel),
+                ),
+              );
+            }),
+          const SizedBox(height: 2),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 15),
+            decoration: BoxDecoration(
+              color: const Color(0xFFE5EDFF),
+              borderRadius: BorderRadius.circular(24),
+            ),
+            child: const Row(
+              children: [
+                Text('🏆', style: TextStyle(fontSize: 34)),
+                SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Pro Tip',
+                        style: TextStyle(
+                          color: _blue,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 17,
+                        ),
+                      ),
+                      SizedBox(height: 3),
+                      Text(
+                        'Focus on proper form before adding weight.',
+                        style: TextStyle(color: _ink, fontSize: 13),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _levelChip(String level, IconData icon) {
+    final isSelected = selectedLevel == level;
+    return Expanded(
+      child: Material(
+        color: isSelected ? _blue : const Color(0xFFF0F2FA),
+        borderRadius: BorderRadius.circular(28),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(28),
+          onTap: () => setState(() => selectedLevel = level),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 5),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(icon, size: 17, color: isSelected ? Colors.white : _ink),
+                const SizedBox(width: 5),
+                Flexible(
+                  child: Text(
+                    level,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: isSelected ? Colors.white : _ink,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  static IconData _bodyPartIcon(String bodyPart) {
+    switch (bodyPart.toLowerCase()) {
+      case 'abs':
+        return Icons.accessibility_new;
+      case 'legs':
+        return Icons.directions_walk;
+      case 'back':
+        return Icons.airline_seat_recline_normal;
+      default:
+        return Icons.fitness_center;
+    }
+  }
 }
 
-// Exercise Card Widget
-class ExerciseCard extends StatelessWidget {
-  final Map<String, dynamic> exercise;
-
+class _ExerciseCard extends StatelessWidget {
+  final int index;
+  final Map<String, dynamic> row;
   final String selectedLevel;
-
   final bool isAdded;
-
-  final Function(String) onLevelChanged;
-
+  final Future<Map<String, dynamic>?> Function(String) getLevelData;
+  final ValueChanged<Map<String, dynamic>> onOpen;
   final Future<void> Function() onToggle;
 
-  final Function(Map<String, dynamic>) onDetails;
-
-  final Future<Map<String, dynamic>?> Function(String) getLevelData;
-
-  const ExerciseCard({
-    super.key,
-    required this.exercise,
+  const _ExerciseCard({
+    required this.index,
+    required this.row,
     required this.selectedLevel,
     required this.isAdded,
-    required this.onLevelChanged,
-    required this.onToggle,
-    required this.onDetails,
     required this.getLevelData,
+    required this.onOpen,
+    required this.onToggle,
   });
 
   @override
   Widget build(BuildContext context) {
-    final exerciseId = exercise['id'] as int;
-
+    final exerciseId = row['id'] as int;
     return FutureBuilder<Map<String, dynamic>?>(
       key: ValueKey('$exerciseId-$selectedLevel'),
-
       future: getLevelData(selectedLevel),
-
       builder: (context, snapshot) {
         final levelData = snapshot.data;
+        final sets = (levelData?['sets'] as num?)?.toInt() ?? 0;
+        final reps = (levelData?['reps'] as num?)?.toInt() ?? 0;
+        final duration = (row['duration'] as num?)?.toInt() ?? 0;
+        final image = _exerciseImage(row['name']?.toString() ?? '');
 
-        final sets = levelData?['sets'] ?? 0;
-        final reps = levelData?['reps'] ?? 0;
-
-        return Card(
+        return Material(
           color: Colors.white,
-          elevation: 0,
-          margin: const EdgeInsets.only(bottom: 16),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16),
-            side: const BorderSide(color: Color(0xFFE5EAF3)),
-          ),
-
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Exercise Name
-                Row(
-                  children: [
-                    const Icon(
-                      Icons.fitness_center,
-                      color: Color(0xFF1265E8),
-                      size: 30,
-                    ),
-
-                    const SizedBox(width: 12),
-
-                    Expanded(
-                      child: Text(
-                        exercise['name'] ?? '',
-                        style: const TextStyle(
-                          color: Colors.black87,
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-
-                const SizedBox(height: 10),
-
-                // Description
-                Text(
-                  exercise['description'] ?? '',
-                  style: const TextStyle(color: Colors.black54, fontSize: 13),
-                ),
-
-                const SizedBox(height: 16),
-
-                // Level Dropdown
-                const Text(
-                  'Workout Level',
-                  style: TextStyle(
-                    color: Colors.black87,
-                    fontWeight: FontWeight.bold,
+          borderRadius: BorderRadius.circular(22),
+          child: InkWell(
+            onTap: levelData == null ? null : () => onOpen(levelData),
+            borderRadius: BorderRadius.circular(22),
+            child: Container(
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(22),
+                border: Border.all(color: const Color(0xFFE7EAF3)),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Color(0x0A17243B),
+                    blurRadius: 12,
+                    offset: Offset(0, 4),
                   ),
-                ),
-
-                const SizedBox(height: 8),
-
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF7F8FC),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: Colors.white24),
+                ],
+              ),
+              child: Row(
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(16),
+                    child: SizedBox(
+                      width: 86,
+                      height: 100,
+                      child: image == null
+                          ? const DecoratedBox(
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  begin: Alignment.topLeft,
+                                  end: Alignment.bottomRight,
+                                  colors: [
+                                    Color(0xFFDCE9FF),
+                                    Color(0xFFF0F5FF),
+                                  ],
+                                ),
+                              ),
+                              child: Icon(
+                                Icons.fitness_center,
+                                color: _blue,
+                                size: 39,
+                              ),
+                            )
+                          : Image.asset(image, fit: BoxFit.cover),
+                    ),
                   ),
-
-                  child: DropdownButtonHideUnderline(
-                    child: DropdownButton<String>(
-                      value: selectedLevel,
-                      isExpanded: true,
-                      dropdownColor: Colors.white,
-
-                      style: const TextStyle(color: Colors.black87),
-
-                      items: const [
-                        DropdownMenuItem(
-                          value: 'Beginner',
-                          child: Text('Beginner'),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          '$index. ${row['name'] ?? ''}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: _ink,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w800,
+                          ),
                         ),
-                        DropdownMenuItem(
-                          value: 'Intermediate',
-                          child: Text('Intermediate'),
+                        const SizedBox(height: 4),
+                        Text(
+                          row['description'] ?? '',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: _muted,
+                            height: 1.2,
+                            fontSize: 12,
+                          ),
                         ),
-                        DropdownMenuItem(
-                          value: 'Advanced',
-                          child: Text('Advanced'),
+                        const SizedBox(height: 9),
+                        Wrap(
+                          spacing: 10,
+                          runSpacing: 5,
+                          children: [
+                            _metaItem(Icons.fitness_center, '$sets Sets'),
+                            _metaItem(Icons.repeat, '$reps Reps'),
+                            _metaItem(
+                              Icons.access_time,
+                              duration > 0 ? '$duration sec' : '--',
+                            ),
+                          ],
                         ),
                       ],
-
-                      onChanged: (value) {
-                        if (value != null) {
-                          onLevelChanged(value);
-                        }
-                      },
                     ),
                   ),
-                ),
-
-                const SizedBox(height: 16),
-
-                // Sets and Reps
-                if (snapshot.connectionState == ConnectionState.waiting)
-                  const Center(child: CircularProgressIndicator())
-                else if (levelData == null)
-                  const Text(
-                    'Level data not found',
-                    style: TextStyle(color: Colors.deepOrange),
-                  )
-                else
-                  Row(
+                  const SizedBox(width: 4),
+                  Column(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      Expanded(child: _infoBox('Sets', sets.toString())),
-
-                      const SizedBox(width: 12),
-
-                      Expanded(child: _infoBox('Reps', reps.toString())),
-                    ],
-                  ),
-
-                const SizedBox(height: 16),
-
-                // Buttons
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: levelData == null
-                            ? null
-                            : () {
-                                onDetails(levelData);
-                              },
-
-                        icon: const Icon(Icons.info_outline),
-
-                        label: const Text('Details'),
-
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: const Color(0xFF1265E8),
+                      Container(
+                        width: 40,
+                        height: 40,
+                        decoration: const BoxDecoration(
+                          color: _blue,
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(
+                          Icons.chevron_right,
+                          color: Colors.white,
+                          size: 28,
                         ),
                       ),
-                    ),
-
-                    const SizedBox(width: 10),
-
-                    IconButton(
-                      tooltip: isAdded
-                          ? 'Remove from Workout Plan'
-                          : 'Add to Workout Plan',
-                      onPressed: () async {
-                        await onToggle();
-                      },
-                      icon: Icon(
-                        isAdded ? Icons.check_circle : Icons.add_circle_outline,
-                        size: 28,
-                        color: isAdded ? Colors.green : const Color(0xFF1265E8),
+                      const SizedBox(height: 2),
+                      IconButton(
+                        visualDensity: VisualDensity.compact,
+                        tooltip: isAdded ? 'Remove from plan' : 'Add to plan',
+                        onPressed: () async => onToggle(),
+                        icon: Icon(
+                          isAdded
+                              ? Icons.check_circle
+                              : Icons.add_circle_outline,
+                          color: isAdded ? Colors.green : _blue,
+                          size: 23,
+                        ),
                       ),
-                    ),
-                  ],
-                ),
-              ],
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
         );
@@ -438,32 +583,32 @@ class ExerciseCard extends StatelessWidget {
     );
   }
 
-  // Sets and Reps Box
-  Widget _infoBox(String title, String value) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-
-      decoration: BoxDecoration(
-        color: const Color(0xFFE8F1FF),
-        borderRadius: BorderRadius.circular(10),
-      ),
-
-      child: Column(
-        children: [
-          Text(title, style: const TextStyle(color: Colors.black54)),
-
-          const SizedBox(height: 5),
-
-          Text(
-            value,
-            style: const TextStyle(
-              color: Color(0xFF1265E8),
-              fontSize: 22,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-        ],
-      ),
+  Widget _metaItem(IconData icon, String label) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, color: _blue, size: 15),
+        const SizedBox(width: 3),
+        Text(label, style: const TextStyle(color: _ink, fontSize: 10)),
+      ],
     );
+  }
+
+  String? _exerciseImage(String name) {
+    switch (name.toLowerCase()) {
+      case 'bench press':
+        return 'assets/images/bench_press.jpg';
+      case 'incline dumbbell press':
+        return 'assets/images/incline_press.jpg';
+      case 'chest dips':
+        return 'assets/images/chest_dips.jpg';
+      case 'push ups':
+        return 'assets/images/push_ups.jpg';
+      case 'chest fly':
+      case 'cable chest fly':
+        return 'assets/images/chest_fly.jpg';
+      default:
+        return null;
+    }
   }
 }
