@@ -1,6 +1,37 @@
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
 
+const _exerciseImageFiles = <String, String>{
+  'Bench Press': 'bench_press.png',
+  'Incline Dumbbell Press': 'incline_dumbbell_press.png',
+  'Chest Dips': 'chest_dips.png',
+  'Cable Chest Fly': 'cable_chest_fly.png',
+  'Chest Press Machine': 'chest_press_machine.png',
+  'Lat Pulldown': 'lat_pulldown.png',
+  'Seated Cable Row': 'seated_cable_row.png',
+  'Barbell Deadlift': 'barbell_deadlift.png',
+  'T-Bar Row': 't_bar_row.png',
+  'Cable Crunch': 'cable_crunch.png',
+  'Ab Crunch Machine': 'ab_crunch_machine.png',
+  'Captain’s Chair Leg Raise': 'captains_chair_leg_raise.png',
+  'Dumbbell Bicep Curl': 'dumbbell_bicep_curl.png',
+  'Hammer Curl': 'hammer_curl.png',
+  'Cable Triceps Pushdown': 'cable_triceps_pushdown.png',
+  'EZ-Bar Curl': 'ez_bar_curl.png',
+  'Shoulder Press': 'shoulder_press.png',
+  'Lateral Raises': 'lateral_raises.png',
+  'Reverse Pec Deck': 'reverse_pec_deck.png',
+  'Wrist Curls': 'wrist_curls.png',
+  'Reverse Wrist Curl': 'reverse_wrist_curl.png',
+  'Barbell Back Squat': 'barbell_back_squat.png',
+  'Leg Press Machine': 'leg_press_machine.png',
+  'Leg Extension Machine': 'leg_extension_machine.png',
+  'Seated Leg Curl': 'seated_leg_curl.png',
+  'Calf Raise Machine': 'calf_raise_machine.png',
+  'Sled Push': 'sled_push.png',
+  'Kettlebell Swing': 'kettlebell_swing.png',
+};
+
 class DatabaseHelper {
   // 1. Singleton
   DatabaseHelper._privateConstructor();
@@ -64,6 +95,8 @@ class DatabaseHelper {
         sets INTEGER DEFAULT 3,
         reps INTEGER DEFAULT 10,
         duration INTEGER DEFAULT 0,
+        equipment TEXT,
+        image_path TEXT,
         icon_code_point INTEGER,
         icon_font_family TEXT,
         icon_font_package TEXT,
@@ -122,6 +155,15 @@ class DatabaseHelper {
     // Enable Foreign Keys
     await db.execute('PRAGMA foreign_keys = ON');
 
+    // Add equipment and image paths for existing databases.
+    final exerciseColumns = await db.rawQuery('PRAGMA table_info(exercises)');
+    if (!exerciseColumns.any((column) => column['name'] == 'equipment')) {
+      await db.execute('ALTER TABLE exercises ADD COLUMN equipment TEXT');
+    }
+    if (!exerciseColumns.any((column) => column['name'] == 'image_path')) {
+      await db.execute('ALTER TABLE exercises ADD COLUMN image_path TEXT');
+    }
+
     // Insert Initial Data
     await _insertBodyParts(db);
 
@@ -156,155 +198,198 @@ class DatabaseHelper {
 
   // 6. Insert Exercises
   Future<void> _insertExercises(Database db) async {
+    // Clear the gym marker, then mark only equipment-based exercises below.
+    await db.update('exercises', {'equipment': null});
+
     final exercises = [
       // Chest
       {
         'body_part': 'Chest',
-        'name': 'Push Ups',
-        'description': 'A basic exercise for chest muscles.',
-        'sets': 3,
-        'reps': 10,
+        'name': 'Bench Press',
+        'description': 'Barbell bench press for chest strength.',
+        'equipment': 'Barbell and bench',
       },
       {
         'body_part': 'Chest',
-        'name': 'Bench Press',
-        'description': 'Builds chest strength using a barbell.',
-        'sets': 3,
-        'reps': 10,
+        'name': 'Incline Dumbbell Press',
+        'description': 'Dumbbell press focused on the upper chest.',
+        'equipment': 'Incline bench and dumbbells',
       },
       {
         'body_part': 'Chest',
         'name': 'Chest Dips',
-        'description': 'An exercise for chest and triceps.',
-        'sets': 3,
-        'reps': 10,
+        'description': 'Chest and triceps exercise on a dip station.',
+        'equipment': 'Dip station',
+      },
+      {
+        'body_part': 'Chest',
+        'name': 'Cable Chest Fly',
+        'description': 'Cable fly to train and isolate the chest.',
+        'equipment': 'Cable machine',
+      },
+      {
+        'body_part': 'Chest',
+        'name': 'Chest Press Machine',
+        'description': 'Machine press for controlled chest training.',
+        'equipment': 'Chest press machine',
       },
 
       // Back
       {
         'body_part': 'Back',
-        'name': 'Pull Ups',
-        'description': 'An exercise for back muscles.',
-        'sets': 3,
-        'reps': 8,
-      },
-      {
-        'body_part': 'Back',
         'name': 'Lat Pulldown',
-        'description': 'Strengthens the back muscles.',
-        'sets': 3,
-        'reps': 10,
+        'description': 'Cable pulldown for the upper back and lats.',
+        'equipment': 'Lat pulldown machine',
       },
       {
         'body_part': 'Back',
         'name': 'Seated Cable Row',
-        'description': 'Builds middle back strength.',
-        'sets': 3,
-        'reps': 10,
+        'description': 'Seated cable row for the middle back.',
+        'equipment': 'Cable row machine',
+      },
+      {
+        'body_part': 'Back',
+        'name': 'Barbell Deadlift',
+        'description': 'Barbell lift for the back and posterior chain.',
+        'equipment': 'Barbell and plates',
+      },
+      {
+        'body_part': 'Back',
+        'name': 'T-Bar Row',
+        'description': 'Weighted row for the middle and upper back.',
+        'equipment': 'T-bar row machine',
       },
 
       // Abs
       {
         'body_part': 'Abs',
-        'name': 'Crunches',
-        'description': 'An exercise for abdominal muscles.',
-        'sets': 3,
-        'reps': 15,
+        'name': 'Cable Crunch',
+        'description': 'Weighted cable crunch for the abdominal muscles.',
+        'equipment': 'Cable machine and rope attachment',
       },
       {
         'body_part': 'Abs',
-        'name': 'Plank',
-        'description': 'Strengthens the core muscles.',
-        'sets': 3,
-        'reps': 1,
-        'duration': 30,
+        'name': 'Ab Crunch Machine',
+        'description': 'Machine crunch with adjustable resistance.',
+        'equipment': 'Ab crunch machine',
       },
       {
         'body_part': 'Abs',
-        'name': 'Leg Raises',
-        'description': 'Targets the lower abdominal muscles.',
-        'sets': 3,
-        'reps': 12,
+        'name': 'Captain’s Chair Leg Raise',
+        'description': 'Leg raise using a supported gym station.',
+        'equipment': 'Captain’s chair station',
       },
 
       // Arms
       {
         'body_part': 'Arms',
         'name': 'Dumbbell Bicep Curl',
-        'description': 'Builds biceps strength.',
-        'sets': 3,
-        'reps': 12,
-      },
-      {
-        'body_part': 'Arms',
-        'name': 'Bench Tricep Dip',
-        'description': 'Targets the triceps muscles.',
-        'sets': 3,
-        'reps': 10,
+        'description': 'Dumbbell curls for the biceps.',
+        'equipment': 'Dumbbells',
       },
       {
         'body_part': 'Arms',
         'name': 'Hammer Curl',
-        'description': 'Strengthens biceps and forearms.',
-        'sets': 3,
-        'reps': 12,
+        'description': 'Neutral-grip dumbbell curl for arms and forearms.',
+        'equipment': 'Dumbbells',
+      },
+      {
+        'body_part': 'Arms',
+        'name': 'Cable Triceps Pushdown',
+        'description': 'Cable pushdown to train the triceps.',
+        'equipment': 'Cable machine and bar attachment',
+      },
+      {
+        'body_part': 'Arms',
+        'name': 'EZ-Bar Curl',
+        'description': 'EZ-bar curl for focused biceps training.',
+        'equipment': 'EZ curl bar and plates',
       },
 
       // Shoulders
       {
         'body_part': 'Shoulders',
         'name': 'Shoulder Press',
-        'description': 'Builds shoulder strength.',
-        'sets': 3,
-        'reps': 10,
+        'description': 'Seated press for shoulder strength.',
+        'equipment': 'Shoulder press machine or dumbbells',
       },
       {
         'body_part': 'Shoulders',
         'name': 'Lateral Raises',
-        'description': 'Targets the side shoulder muscles.',
-        'sets': 3,
-        'reps': 12,
+        'description': 'Dumbbell raises for the side deltoids.',
+        'equipment': 'Dumbbells',
+      },
+      {
+        'body_part': 'Shoulders',
+        'name': 'Reverse Pec Deck',
+        'description': 'Machine fly for the rear deltoids.',
+        'equipment': 'Reverse pec deck machine',
       },
 
       // Forearms
       {
         'body_part': 'Forearms',
         'name': 'Wrist Curls',
-        'description': 'Strengthens the forearm muscles.',
-        'sets': 3,
-        'reps': 15,
+        'description': 'Weighted wrist curls for the forearms.',
+        'equipment': 'Barbell or dumbbells',
+      },
+      {
+        'body_part': 'Forearms',
+        'name': 'Reverse Wrist Curl',
+        'description': 'Reverse weighted wrist curl for the forearms.',
+        'equipment': 'Barbell or dumbbells',
       },
 
       // Legs
       {
         'body_part': 'Legs',
-        'name': 'Squats',
-        'description': 'Strengthens legs and glutes.',
-        'sets': 3,
-        'reps': 12,
+        'name': 'Barbell Back Squat',
+        'description': 'Barbell squat for the legs and glutes.',
+        'equipment': 'Squat rack, barbell and plates',
       },
       {
         'body_part': 'Legs',
-        'name': 'Lunges',
-        'description': 'Targets the legs and glutes.',
-        'sets': 3,
-        'reps': 10,
+        'name': 'Leg Press Machine',
+        'description': 'Machine press for the quadriceps and glutes.',
+        'equipment': 'Leg press machine',
+      },
+      {
+        'body_part': 'Legs',
+        'name': 'Leg Extension Machine',
+        'description': 'Machine exercise for the quadriceps.',
+        'equipment': 'Leg extension machine',
+      },
+      {
+        'body_part': 'Legs',
+        'name': 'Seated Leg Curl',
+        'description': 'Machine curl for the hamstrings.',
+        'equipment': 'Seated leg curl machine',
+      },
+      {
+        'body_part': 'Legs',
+        'name': 'Calf Raise Machine',
+        'description': 'Weighted calf raise using a gym machine.',
+        'equipment': 'Calf raise machine',
       },
 
       // Full Body
       {
         'body_part': 'Full Body',
-        'name': 'Burpees',
-        'description': 'A full body exercise.',
-        'sets': 3,
-        'reps': 10,
+        'name': 'Barbell Deadlift',
+        'description': 'Barbell lift for full-body strength.',
+        'equipment': 'Barbell and plates',
       },
       {
         'body_part': 'Full Body',
-        'name': 'Jumping Jacks',
-        'description': 'A full body cardio exercise.',
-        'sets': 3,
-        'reps': 20,
+        'name': 'Sled Push',
+        'description': 'Full-body conditioning with a weighted sled.',
+        'equipment': 'Weighted sled',
+      },
+      {
+        'body_part': 'Full Body',
+        'name': 'Kettlebell Swing',
+        'description': 'Hip-drive exercise with a kettlebell.',
+        'equipment': 'Kettlebell',
       },
     ];
 
@@ -316,17 +401,39 @@ class DatabaseHelper {
         whereArgs: [exercise['body_part']],
         limit: 1,
       );
-
       if (bodyPart.isEmpty) continue;
 
-      await db.insert('exercises', {
-        'body_part_id': bodyPart.first['id'],
-        'name': exercise['name'],
+      final bodyPartId = bodyPart.first['id'] as int;
+      final exerciseName = exercise['name'] as String;
+      final existing = await db.query(
+        'exercises',
+        columns: ['id'],
+        where: 'body_part_id = ? AND name = ?',
+        whereArgs: [bodyPartId, exerciseName],
+        limit: 1,
+      );
+      final values = {
+        'body_part_id': bodyPartId,
+        'name': exerciseName,
         'description': exercise['description'],
-        'sets': exercise['sets'],
-        'reps': exercise['reps'],
-        'duration': exercise['duration'] ?? 0,
-      }, conflictAlgorithm: ConflictAlgorithm.ignore);
+        'sets': 3,
+        'reps': 10,
+        'duration': 0,
+        'equipment': exercise['equipment'],
+        'image_path':
+            'assets/images/exercises/${_exerciseImageFiles[exerciseName] ?? ''}',
+      };
+
+      if (existing.isEmpty) {
+        await db.insert('exercises', values);
+      } else {
+        await db.update(
+          'exercises',
+          values,
+          where: 'id = ?',
+          whereArgs: [existing.first['id']],
+        );
+      }
     }
   }
 
@@ -450,7 +557,11 @@ class DatabaseHelper {
   Future<List<Map<String, dynamic>>> getAllExercises() async {
     final db = await database;
 
-    return await db.query('exercises');
+    return await db.query(
+      'exercises',
+      where: "equipment IS NOT NULL AND TRIM(equipment) <> ''",
+      orderBy: 'id',
+    );
   }
 
   // 13. Get Exercises By Body Part
@@ -466,6 +577,8 @@ class DatabaseHelper {
       INNER JOIN body_parts
       ON exercises.body_part_id = body_parts.id
       WHERE body_parts.name = ?
+      AND exercises.equipment IS NOT NULL
+      AND TRIM(exercises.equipment) <> ''
       ORDER BY exercises.id
       ''',
       [bodyPartName],
@@ -558,7 +671,17 @@ class DatabaseHelper {
   Future<int> addToWorkoutPlan(int exerciseId) async {
     final db = await database;
 
-    return await db.insert('workout_plan_items', {'exercise_id': exerciseId});
+    return await db.rawInsert(
+      '''
+      INSERT INTO workout_plan_items (exercise_id)
+      SELECT id
+      FROM exercises
+      WHERE id = ?
+      AND equipment IS NOT NULL
+      AND TRIM(equipment) <> ''
+    ''',
+      [exerciseId],
+    );
   }
 
   // 21. Get Workout Plan
@@ -579,6 +702,9 @@ class DatabaseHelper {
 
       INNER JOIN body_parts
       ON exercises.body_part_id = body_parts.id
+
+      WHERE exercises.equipment IS NOT NULL
+      AND TRIM(exercises.equipment) <> ''
 
       ORDER BY workout_plan_items.id DESC
     ''');

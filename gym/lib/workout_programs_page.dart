@@ -107,6 +107,7 @@ class _WorkoutProgramsPageState extends State<WorkoutProgramsPage> {
       sets: (levelData['sets'] as num?)?.toInt() ?? 0,
       reps: (levelData['reps'] as num?)?.toInt() ?? 0,
       duration: (row['duration'] as num?)?.toInt() ?? 0,
+      imagePath: row['image_path'] as String?,
       iconCodePoint:
           (row['icon_code_point'] as num?)?.toInt() ??
           Icons.fitness_center.codePoint,
@@ -451,7 +452,8 @@ class _ExerciseCard extends StatelessWidget {
         final sets = (levelData?['sets'] as num?)?.toInt() ?? 0;
         final reps = (levelData?['reps'] as num?)?.toInt() ?? 0;
         final duration = (row['duration'] as num?)?.toInt() ?? 0;
-        final image = _exerciseImage(row['name']?.toString() ?? '');
+        final exerciseName = row['name']?.toString() ?? '';
+        final imagePath = row['image_path']?.toString();
 
         return Material(
           color: Colors.white,
@@ -479,25 +481,7 @@ class _ExerciseCard extends StatelessWidget {
                     child: SizedBox(
                       width: 86,
                       height: 100,
-                      child: image == null
-                          ? const DecoratedBox(
-                              decoration: BoxDecoration(
-                                gradient: LinearGradient(
-                                  begin: Alignment.topLeft,
-                                  end: Alignment.bottomRight,
-                                  colors: [
-                                    Color(0xFFDCE9FF),
-                                    Color(0xFFF0F5FF),
-                                  ],
-                                ),
-                              ),
-                              child: Icon(
-                                Icons.fitness_center,
-                                color: _blue,
-                                size: 39,
-                              ),
-                            )
-                          : Image.asset(image, fit: BoxFit.cover),
+                      child: _exerciseThumbnail(imagePath, exerciseName),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -524,6 +508,17 @@ class _ExerciseCard extends StatelessWidget {
                             color: _muted,
                             height: 1.2,
                             fontSize: 12,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          'Equipment: ${row['equipment'] ?? ''}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: _blue,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                         const SizedBox(height: 9),
@@ -610,5 +605,36 @@ class _ExerciseCard extends StatelessWidget {
       default:
         return null;
     }
+  }
+
+  Widget _exerciseThumbnail(String? imagePath, String name) {
+    const placeholder = DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFFDCE9FF), Color(0xFFF0F5FF)],
+        ),
+      ),
+      child: Icon(Icons.fitness_center, color: _blue, size: 39),
+    );
+    final fallbackPath = _exerciseImage(name);
+    final path = imagePath ?? fallbackPath;
+    if (path == null) return placeholder;
+
+    return Image.asset(
+      path,
+      fit: BoxFit.cover,
+      errorBuilder: (context, error, stackTrace) {
+        if (fallbackPath != null && fallbackPath != path) {
+          return Image.asset(
+            fallbackPath,
+            fit: BoxFit.cover,
+            errorBuilder: (context, error, stackTrace) => placeholder,
+          );
+        }
+        return placeholder;
+      },
+    );
   }
 }
