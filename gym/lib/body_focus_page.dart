@@ -64,15 +64,9 @@ class _BodyFocusPageState extends State<BodyFocusPage> {
         elevation: 0,
         title: const Text(
           'Body Focus',
-          style: TextStyle(
-            color: Colors.black,
-            fontWeight: FontWeight.bold,
-          ),
+          style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold),
         ),
-        actions: const [
-          WorkoutBasketButton(),
-          SizedBox(width: 10),
-        ],
+        actions: const [WorkoutBasketButton(), SizedBox(width: 10)],
       ),
 
       body: SingleChildScrollView(
@@ -86,10 +80,7 @@ class _BodyFocusPageState extends State<BodyFocusPage> {
               padding: const EdgeInsets.all(22),
               decoration: BoxDecoration(
                 gradient: const LinearGradient(
-                  colors: [
-                    Color(0xFF0755C9),
-                    Color(0xFF258BFA),
-                  ],
+                  colors: [Color(0xFF0755C9), Color(0xFF258BFA)],
                 ),
                 borderRadius: BorderRadius.circular(22),
               ),
@@ -116,10 +107,7 @@ class _BodyFocusPageState extends State<BodyFocusPage> {
                   SizedBox(height: 8),
                   Text(
                     'Select a muscle group to see exercises.',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 13,
-                    ),
+                    style: TextStyle(color: Colors.white, fontSize: 13),
                   ),
                 ],
               ),
@@ -129,10 +117,7 @@ class _BodyFocusPageState extends State<BodyFocusPage> {
 
             const Text(
               'Select Body Part',
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
-              ),
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
             ),
 
             const SizedBox(height: 15),
@@ -141,10 +126,9 @@ class _BodyFocusPageState extends State<BodyFocusPage> {
             FutureBuilder<List<Map<String, dynamic>>>(
               future: bodyPartsFuture,
 
-builder: (context, snapshot) {
+              builder: (context, snapshot) {
                 // Loading
-                if (snapshot.connectionState ==
-                    ConnectionState.waiting) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
                   return const Center(
                     child: Padding(
                       padding: EdgeInsets.all(30),
@@ -170,9 +154,7 @@ builder: (context, snapshot) {
                   return const Center(
                     child: Padding(
                       padding: EdgeInsets.all(30),
-                      child: Text(
-                        'No body parts found in database.',
-                      ),
+                      child: Text('No body parts found in database.'),
                     ),
                   );
                 }
@@ -183,8 +165,7 @@ builder: (context, snapshot) {
                   physics: const NeverScrollableScrollPhysics(),
                   itemCount: bodyParts.length,
 
-                  gridDelegate:
-                      const SliverGridDelegateWithFixedCrossAxisCount(
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
                     crossAxisCount: 2,
                     crossAxisSpacing: 13,
                     mainAxisSpacing: 13,
@@ -194,8 +175,7 @@ builder: (context, snapshot) {
                   itemBuilder: (context, index) {
                     final part = bodyParts[index];
 
-                    final String name =
-                        part['name'] as String;
+                    final String name = part['name'] as String;
 
                     return InkWell(
                       borderRadius: BorderRadius.circular(18),
@@ -205,40 +185,66 @@ builder: (context, snapshot) {
                           context,
                           MaterialPageRoute(
                             builder: (context) =>
-                                WorkoutProgramsPage(
-                              bodyPart: name,
-                            ),
+                                WorkoutProgramsPage(bodyPart: name),
                           ),
                         );
                       },
 
                       child: Container(
-                        padding: const EdgeInsets.all(15),
-
                         decoration: BoxDecoration(
                           color: Colors.white,
                           borderRadius: BorderRadius.circular(18),
-                          border: Border.all(
-                            color: const Color(0xFFE5EAF3),
-                          ),
+                          border: Border.all(color: const Color(0xFFE5EAF3)),
                         ),
 
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
+                        clipBehavior: Clip.antiAlias,
+                        child: Stack(
+                          fit: StackFit.expand,
                           children: [
-                            Icon(
-                              getBodyPartIcon(name),
-                              size: 35,
-                              color: const Color(0xFF1265E8),
+                            Image.asset(
+                              part['image'] as String? ?? '',
+                              fit: BoxFit.cover,
+                              errorBuilder: (context, error, stackTrace) =>
+                                  ColoredBox(
+                                    color: const Color(0xFFE8F1FF),
+                                    child: Icon(
+                                      getBodyPartIcon(name),
+                                      size: 35,
+                                      color: const Color(0xFF1265E8),
+                                    ),
+                                  ),
                             ),
-
-                            const SizedBox(height: 10),
-
-                            Text(
-                              name,
-                              style: const TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.bold,
+                            const DecoratedBox(
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  begin: Alignment.topCenter,
+                                  end: Alignment.bottomCenter,
+                                  colors: [
+                                    Colors.transparent,
+                                    Color(0xB0000000),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            Align(
+                              alignment: Alignment.bottomCenter,
+                              child: Padding(
+                                padding: const EdgeInsets.all(12),
+                                child: Text(
+                                  name,
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.bold,
+                                    shadows: [
+                                      Shadow(
+                                        color: Colors.black54,
+                                        blurRadius: 5,
+                                      ),
+                                    ],
+                                  ),
+                                ),
                               ),
                             ),
                           ],

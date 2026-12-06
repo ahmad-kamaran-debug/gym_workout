@@ -1,35 +1,61 @@
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
 
-const _exerciseImageFiles = <String, String>{
-  'Bench Press': 'bench_press.png',
-  'Incline Dumbbell Press': 'incline_dumbbell_press.png',
-  'Chest Dips': 'chest_dips.png',
-  'Cable Chest Fly': 'cable_chest_fly.png',
-  'Chest Press Machine': 'chest_press_machine.png',
-  'Lat Pulldown': 'lat_pulldown.png',
-  'Seated Cable Row': 'seated_cable_row.png',
-  'Barbell Deadlift': 'barbell_deadlift.png',
-  'T-Bar Row': 't_bar_row.png',
-  'Cable Crunch': 'cable_crunch.png',
-  'Ab Crunch Machine': 'ab_crunch_machine.png',
-  'Captain’s Chair Leg Raise': 'captains_chair_leg_raise.png',
-  'Dumbbell Bicep Curl': 'dumbbell_bicep_curl.png',
-  'Hammer Curl': 'hammer_curl.png',
-  'Cable Triceps Pushdown': 'cable_triceps_pushdown.png',
-  'EZ-Bar Curl': 'ez_bar_curl.png',
-  'Shoulder Press': 'shoulder_press.png',
-  'Lateral Raises': 'lateral_raises.png',
-  'Reverse Pec Deck': 'reverse_pec_deck.png',
-  'Wrist Curls': 'wrist_curls.png',
-  'Reverse Wrist Curl': 'reverse_wrist_curl.png',
-  'Barbell Back Squat': 'barbell_back_squat.png',
-  'Leg Press Machine': 'leg_press_machine.png',
-  'Leg Extension Machine': 'leg_extension_machine.png',
-  'Seated Leg Curl': 'seated_leg_curl.png',
-  'Calf Raise Machine': 'calf_raise_machine.png',
-  'Sled Push': 'sled_push.png',
-  'Kettlebell Swing': 'kettlebell_swing.png',
+const _exerciseImagePaths = <String, String>{
+  'Abs|Ab Crunch Machine': 'assets/images/bodyPart/Abs/Ab-Crunch Machine.jpeg',
+  'Abs|Cable Crunch': 'assets/images/bodyPart/Abs/Cable Crunch.jpeg',
+  'Abs|Captain’s Chair Leg Raise':
+      'assets/images/bodyPart/Abs/Captain\'s Chair Leg Raise.jpeg',
+  'Arms|Cable Triceps Pushdown':
+      'assets/images/bodyPart/Arms/Cable Triceps Pushdown.jpeg',
+  'Arms|Dumbbell Bicep Curl':
+      'assets/images/bodyPart/Arms/Dumbbell Bicep Curl.jpeg',
+  'Arms|EZ-Bar Curl': 'assets/images/bodyPart/Arms/EZ-Bar Curl.jpeg',
+  'Arms|Hammer Curl': 'assets/images/bodyPart/Arms/Hammer Curl.jpeg',
+  'Back|Barbell Deadlift': 'assets/images/bodyPart/Back/Barbell Deadlift.jpeg',
+  'Back|Lat Pulldown': 'assets/images/bodyPart/Back/Lat Pulldown.jpeg',
+  'Back|Seated Cable Row': 'assets/images/bodyPart/Back/Seated Cable Row.jpeg',
+  'Back|T-Bar Row': 'assets/images/bodyPart/Back/T-Bar Row.jpeg',
+  'Chest|Bench Press': 'assets/images/bodyPart/Chest/Bench press.jpg',
+  'Chest|Incline Dumbbell Press':
+      'assets/images/bodyPart/Chest/Incline Dumbbell.jpg',
+  'Chest|Chest Dips': 'assets/images/bodyPart/Chest/Chest Dips.jpg',
+  'Chest|Cable Chest Fly': 'assets/images/bodyPart/Chest/Cable Chest Fly.jpg',
+  'Chest|Chest Press Machine':
+      'assets/images/bodyPart/Chest/Chest Press Mach.jpg',
+  'Forearms|Reverse Wrist Curl':
+      'assets/images/bodyPart/Forearms/Reverse Wrist Curl.jpeg',
+  'Forearms|Wrist Curls': 'assets/images/bodyPart/Forearms/Wrist Curls.jpeg',
+  'Full Body|Barbell Deadlift':
+      'assets/images/bodyPart/Full Body/Barbell Deadlift.jpg',
+  'Full Body|Kettlebell Swing':
+      'assets/images/bodyPart/Full Body/Kettlebell Swing.jpg',
+  'Full Body|Sled Push': 'assets/images/bodyPart/Full Body/Sled Push.jpg',
+  'Legs|Barbell Back Squat':
+      'assets/images/bodyPart/Leg/Barbell Back Squat.jpeg',
+  'Legs|Leg Press Machine': 'assets/images/bodyPart/Leg/Leg Pess Machine.jpeg',
+  'Legs|Leg Extension Machine':
+      'assets/images/bodyPart/Leg/Leg Extension Machine.jpeg',
+  'Legs|Seated Leg Curl': 'assets/images/bodyPart/Leg/Seated Leg Curl.jpeg',
+  'Legs|Calf Raise Machine':
+      'assets/images/bodyPart/Leg/Calf Raise Machine.jpeg',
+  'Shoulders|Lateral Raises':
+      'assets/images/bodyPart/Shoulders/Lateral Raises.jpg',
+  'Shoulders|Reverse Pec Deck':
+      'assets/images/bodyPart/Shoulders/Reverse Pec Deck.jpg',
+  'Shoulders|Shoulder Press':
+      'assets/images/bodyPart/Shoulders/Shoulder Press.jpg',
+};
+
+const _bodyPartImagePaths = <String, String>{
+  'Abs': 'assets/images/bodyPart/Abs/Cable Crunch.jpeg',
+  'Arms': 'assets/images/bodyPart/Arms/Arms.jpg',
+  'Back': 'assets/images/bodyPart/Back/Back.jpg',
+  'Chest': 'assets/images/bodyPart/Chest/Chest.png',
+  'Forearms': 'assets/images/bodyPart/Forearms/Forearms.jpg',
+  'Full Body': 'assets/images/bodyPart/Full Body/Full Body.jpg',
+  'Legs': 'assets/images/bodyPart/Leg/Legs.jpg',
+  'Shoulders': 'assets/images/bodyPart/Shoulders/Shoulders.jpg',
 };
 
 class DatabaseHelper {
@@ -177,22 +203,34 @@ class DatabaseHelper {
   // 5. Insert Body Parts
   Future<void> _insertBodyParts(Database db) async {
     final bodyParts = [
-      {'name': 'Abs', 'image': 'assets/images/abs.png'},
-      {'name': 'Chest', 'image': 'assets/images/chest.png'},
-      {'name': 'Arms', 'image': 'assets/images/arms.png'},
-      {'name': 'Forearms', 'image': 'assets/images/forearms.png'},
-      {'name': 'Shoulders', 'image': 'assets/images/shoulders.png'},
-      {'name': 'Back', 'image': 'assets/images/back.png'},
-      {'name': 'Legs', 'image': 'assets/images/legs.png'},
-      {'name': 'Full Body', 'image': 'assets/images/full_body.png'},
+      {'name': 'Abs', 'image': _bodyPartImagePaths['Abs']},
+      {'name': 'Chest', 'image': _bodyPartImagePaths['Chest']},
+      {'name': 'Arms', 'image': _bodyPartImagePaths['Arms']},
+      {'name': 'Forearms', 'image': _bodyPartImagePaths['Forearms']},
+      {'name': 'Shoulders', 'image': _bodyPartImagePaths['Shoulders']},
+      {'name': 'Back', 'image': _bodyPartImagePaths['Back']},
+      {'name': 'Legs', 'image': _bodyPartImagePaths['Legs']},
+      {'name': 'Full Body', 'image': _bodyPartImagePaths['Full Body']},
     ];
 
     for (final part in bodyParts) {
-      await db.insert(
+      final existing = await db.query(
         'body_parts',
-        part,
-        conflictAlgorithm: ConflictAlgorithm.ignore,
+        columns: ['id'],
+        where: 'name = ?',
+        whereArgs: [part['name']],
+        limit: 1,
       );
+      if (existing.isEmpty) {
+        await db.insert('body_parts', part);
+      } else {
+        await db.update(
+          'body_parts',
+          {'image': part['image']},
+          where: 'id = ?',
+          whereArgs: [existing.first['id']],
+        );
+      }
     }
   }
 
@@ -421,7 +459,7 @@ class DatabaseHelper {
         'duration': 0,
         'equipment': exercise['equipment'],
         'image_path':
-            'assets/images/exercises/${_exerciseImageFiles[exerciseName] ?? ''}',
+            _exerciseImagePaths['${exercise['body_part']}|$exerciseName'],
       };
 
       if (existing.isEmpty) {

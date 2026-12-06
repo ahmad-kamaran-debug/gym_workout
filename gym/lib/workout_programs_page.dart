@@ -21,6 +21,7 @@ class WorkoutProgramsPage extends StatefulWidget {
 
 class _WorkoutProgramsPageState extends State<WorkoutProgramsPage> {
   List<Map<String, dynamic>> exercises = [];
+  String? bodyPartImagePath;
   String selectedLevel = 'Beginner';
   bool isLoading = true;
 
@@ -35,9 +36,13 @@ class _WorkoutProgramsPageState extends State<WorkoutProgramsPage> {
       final rows = await DatabaseHelper.instance.getExercisesByBodyPart(
         widget.bodyPart,
       );
+      final bodyPart = await DatabaseHelper.instance.getBodyPartByName(
+        widget.bodyPart,
+      );
       if (!mounted) return;
       setState(() {
         exercises = rows;
+        bodyPartImagePath = bodyPart?['image'] as String?;
         isLoading = false;
       });
     } catch (error) {
@@ -148,12 +153,13 @@ class _WorkoutProgramsPageState extends State<WorkoutProgramsPage> {
       ),
       child: Stack(
         children: [
-          if (widget.bodyPart.toLowerCase() == 'chest')
+          if (bodyPartImagePath != null)
             Positioned.fill(
               child: Image.asset(
-                'assets/images/chest_hero.jpg',
+                bodyPartImagePath!,
                 fit: BoxFit.cover,
                 alignment: Alignment.centerRight,
+                errorBuilder: (context, error, stackTrace) => const SizedBox(),
               ),
             ),
           Positioned.fill(
@@ -172,7 +178,7 @@ class _WorkoutProgramsPageState extends State<WorkoutProgramsPage> {
               ),
             ),
           ),
-          if (widget.bodyPart.toLowerCase() != 'chest')
+          if (bodyPartImagePath == null)
             Positioned(
               right: -34,
               bottom: 8,
