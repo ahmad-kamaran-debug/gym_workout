@@ -63,6 +63,14 @@ flutter:
   assets:
     - assets/images/
     - assets/images/bodyPart/
+    - assets/images/bodyPart/Arms/
+    - assets/images/bodyPart/Back/
+    - assets/images/bodyPart/Chest/
+    - assets/images/bodyPart/Forearms/
+    - assets/images/bodyPart/Full Body/
+    - assets/images/bodyPart/Leg/
+    - assets/images/bodyPart/Shoulders/
+    - assets/images/exercises/
 
   # To add assets to your application, add an assets section, like this:
   # assets:

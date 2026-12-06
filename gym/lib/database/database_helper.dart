@@ -2,53 +2,53 @@ import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
 
 const _exerciseImagePaths = <String, String>{
-  'Abs|Ab Crunch Machine': 'assets/images/bodyPart/Abs/Ab-Crunch Machine.jpeg',
-  'Abs|Cable Crunch': 'assets/images/bodyPart/Abs/Cable Crunch.jpeg',
+  'Abs|Ab Crunch Machine': 'assets/images/exercises/ab_crunch_machine.jpeg',
+  'Abs|Cable Crunch': 'assets/images/exercises/cable_crunch.jpeg',
   'Abs|Captain’s Chair Leg Raise':
-      'assets/images/bodyPart/Abs/Captain\'s Chair Leg Raise.jpeg',
+      'assets/images/exercises/captains_chair_leg_raise.jpeg',
   'Arms|Cable Triceps Pushdown':
-      'assets/images/bodyPart/Arms/Cable Triceps Pushdown.jpeg',
+      'assets/images/exercises/cable_triceps_pushdown.jpeg',
   'Arms|Dumbbell Bicep Curl':
-      'assets/images/bodyPart/Arms/Dumbbell Bicep Curl.jpeg',
-  'Arms|EZ-Bar Curl': 'assets/images/bodyPart/Arms/EZ-Bar Curl.jpeg',
-  'Arms|Hammer Curl': 'assets/images/bodyPart/Arms/Hammer Curl.jpeg',
-  'Back|Barbell Deadlift': 'assets/images/bodyPart/Back/Barbell Deadlift.jpeg',
-  'Back|Lat Pulldown': 'assets/images/bodyPart/Back/Lat Pulldown.jpeg',
-  'Back|Seated Cable Row': 'assets/images/bodyPart/Back/Seated Cable Row.jpeg',
-  'Back|T-Bar Row': 'assets/images/bodyPart/Back/T-Bar Row.jpeg',
-  'Chest|Bench Press': 'assets/images/bodyPart/Chest/Bench press.jpg',
+      'assets/images/exercises/dumbbell_bicep_curl.jpeg',
+  'Arms|EZ-Bar Curl': 'assets/images/exercises/ez_bar_curl.jpeg',
+  'Arms|Hammer Curl': 'assets/images/exercises/hammer_curl.jpeg',
+  'Back|Barbell Deadlift': 'assets/images/exercises/barbell_deadlift_back.jpeg',
+  'Back|Lat Pulldown': 'assets/images/exercises/lat_pulldown.jpeg',
+  'Back|Seated Cable Row': 'assets/images/exercises/seated_cable_row.jpeg',
+  'Back|T-Bar Row': 'assets/images/exercises/t_bar_row.jpeg',
+  'Chest|Bench Press': 'assets/images/exercises/bench_press.jpg',
   'Chest|Incline Dumbbell Press':
-      'assets/images/bodyPart/Chest/Incline Dumbbell.jpg',
-  'Chest|Chest Dips': 'assets/images/bodyPart/Chest/Chest Dips.jpg',
-  'Chest|Cable Chest Fly': 'assets/images/bodyPart/Chest/Cable Chest Fly.jpg',
+      'assets/images/exercises/incline_dumbbell_press.jpg',
+  'Chest|Chest Dips': 'assets/images/exercises/chest_dips.jpg',
+  'Chest|Cable Chest Fly': 'assets/images/exercises/cable_chest_fly.jpg',
   'Chest|Chest Press Machine':
-      'assets/images/bodyPart/Chest/Chest Press Mach.jpg',
+      'assets/images/exercises/chest_press_machine.jpg',
   'Forearms|Reverse Wrist Curl':
-      'assets/images/bodyPart/Forearms/Reverse Wrist Curl.jpeg',
-  'Forearms|Wrist Curls': 'assets/images/bodyPart/Forearms/Wrist Curls.jpeg',
+      'assets/images/exercises/reverse_wrist_curl.jpeg',
+  'Forearms|Wrist Curls': 'assets/images/exercises/wrist_curls.jpeg',
   'Full Body|Barbell Deadlift':
-      'assets/images/bodyPart/Full Body/Barbell Deadlift.jpg',
+      'assets/images/exercises/barbell_deadlift_full_body.jpg',
   'Full Body|Kettlebell Swing':
-      'assets/images/bodyPart/Full Body/Kettlebell Swing.jpg',
-  'Full Body|Sled Push': 'assets/images/bodyPart/Full Body/Sled Push.jpg',
+      'assets/images/exercises/kettlebell_swing.jpg',
+  'Full Body|Sled Push': 'assets/images/exercises/sled_push.jpg',
   'Legs|Barbell Back Squat':
-      'assets/images/bodyPart/Leg/Barbell Back Squat.jpeg',
-  'Legs|Leg Press Machine': 'assets/images/bodyPart/Leg/Leg Pess Machine.jpeg',
+      'assets/images/exercises/barbell_back_squat.jpeg',
+  'Legs|Leg Press Machine': 'assets/images/exercises/leg_press_machine.jpeg',
   'Legs|Leg Extension Machine':
-      'assets/images/bodyPart/Leg/Leg Extension Machine.jpeg',
-  'Legs|Seated Leg Curl': 'assets/images/bodyPart/Leg/Seated Leg Curl.jpeg',
+      'assets/images/exercises/leg_extension_machine.jpeg',
+  'Legs|Seated Leg Curl': 'assets/images/exercises/seated_leg_curl.jpeg',
   'Legs|Calf Raise Machine':
-      'assets/images/bodyPart/Leg/Calf Raise Machine.jpeg',
+      'assets/images/exercises/calf_raise_machine.jpeg',
   'Shoulders|Lateral Raises':
-      'assets/images/bodyPart/Shoulders/Lateral Raises.jpg',
+      'assets/images/exercises/lateral_raises.jpg',
   'Shoulders|Reverse Pec Deck':
-      'assets/images/bodyPart/Shoulders/Reverse Pec Deck.jpg',
+      'assets/images/exercises/reverse_pec_deck.jpg',
   'Shoulders|Shoulder Press':
-      'assets/images/bodyPart/Shoulders/Shoulder Press.jpg',
+      'assets/images/exercises/shoulder_press.jpg',
 };
 
 const _bodyPartImagePaths = <String, String>{
-  'Abs': 'assets/images/bodyPart/Abs/Cable Crunch.jpeg',
+  'Abs': 'assets/images/exercises/cable_crunch.jpeg',
   'Arms': 'assets/images/bodyPart/Arms/Arms.jpg',
   'Back': 'assets/images/bodyPart/Back/Back.jpg',
   'Chest': 'assets/images/bodyPart/Chest/Chest.png',

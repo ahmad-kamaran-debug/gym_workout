@@ -598,16 +598,14 @@ class _ExerciseCard extends StatelessWidget {
   String? _exerciseImage(String name) {
     switch (name.toLowerCase()) {
       case 'bench press':
-        return 'assets/images/bench_press.jpg';
+        return 'assets/images/exercises/bench_press.jpg';
       case 'incline dumbbell press':
-        return 'assets/images/incline_press.jpg';
+        return 'assets/images/exercises/incline_dumbbell_press.jpg';
       case 'chest dips':
-        return 'assets/images/chest_dips.jpg';
-      case 'push ups':
-        return 'assets/images/push_ups.jpg';
+        return 'assets/images/exercises/chest_dips.jpg';
       case 'chest fly':
       case 'cable chest fly':
-        return 'assets/images/chest_fly.jpg';
+        return 'assets/images/exercises/cable_chest_fly.jpg';
       default:
         return null;
     }
