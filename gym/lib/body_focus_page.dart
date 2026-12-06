@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 
 import 'database/database_helper.dart';
@@ -142,7 +141,7 @@ class _BodyFocusPageState extends State<BodyFocusPage> {
             FutureBuilder<List<Map<String, dynamic>>>(
               future: bodyPartsFuture,
 
-              builder: (context, snapshot) {
+builder: (context, snapshot) {
                 // Loading
                 if (snapshot.connectionState ==
                     ConnectionState.waiting) {
