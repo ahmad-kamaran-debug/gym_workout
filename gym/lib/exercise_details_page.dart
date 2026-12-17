@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'database/database_helper.dart';
+import 'exercise_video_player.dart';
 import 'models/workout_exercise.dart';
 import 'workout_plan.dart';
 
@@ -16,26 +16,7 @@ class ExerciseDetailsPage extends StatefulWidget {
 class _ExerciseDetailsPageState extends State<ExerciseDetailsPage> {
   int completedSets = 0;
 
-  late Future<List<Map<String, dynamic>>> stepsFuture;
-
   bool isUpdatingPlan = false;
-
-  @override
-  void initState() {
-    super.initState();
-    stepsFuture = loadExerciseSteps();
-  }
-
-  // Load exercise steps from SQLite
-  Future<List<Map<String, dynamic>>> loadExerciseSteps() async {
-    final exerciseId = widget.exercise.id;
-
-    if (exerciseId == null) {
-      return [];
-    }
-
-    return DatabaseHelper.instance.getExerciseSteps(exerciseId);
-  }
 
   // Get total sets
   int get totalSets {
@@ -59,7 +40,11 @@ class _ExerciseDetailsPageState extends State<ExerciseDetailsPage> {
       final wasAdded = isAdded;
 
       if (wasAdded) {
-        await WorkoutPlan.instance.remove(widget.exercise);
+        if (WorkoutPlan.instance.isPurchased(widget.exercise)) {
+          await WorkoutPlan.instance.removePurchased(widget.exercise);
+        } else {
+          await WorkoutPlan.instance.removeFromCart(widget.exercise);
+        }
       } else {
         await WorkoutPlan.instance.add(widget.exercise);
       }
@@ -71,7 +56,7 @@ class _ExerciseDetailsPageState extends State<ExerciseDetailsPage> {
           content: Text(
             wasAdded
                 ? 'Exercise removed from your plan'
-                : 'Exercise added to your plan',
+                : 'Exercise added to your basket',
           ),
         ),
       );
@@ -144,21 +129,11 @@ class _ExerciseDetailsPageState extends State<ExerciseDetailsPage> {
                   ),
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(22),
-                    child: exercise.imagePath == null
-                        ? Icon(
-                            exercise.icon,
-                            size: 100,
-                            color: const Color(0xFF1265E8),
-                          )
-                        : Image.asset(
-                            exercise.imagePath!,
-                            fit: BoxFit.cover,
-                            errorBuilder: (context, error, stackTrace) => Icon(
-                              exercise.icon,
-                              size: 100,
-                              color: const Color(0xFF1265E8),
-                            ),
-                          ),
+                    child:
+                        exercise.videoUrl != null &&
+                            exercise.videoUrl!.isNotEmpty
+                        ? ExerciseVideoPlayer(url: exercise.videoUrl!)
+                        : Image(image: exercise.image, fit: BoxFit.cover),
                   ),
                 ),
 
@@ -182,6 +157,17 @@ class _ExerciseDetailsPageState extends State<ExerciseDetailsPage> {
                     fontSize: 15,
                     color: Color(0xFF1265E8),
                     fontWeight: FontWeight.w600,
+                  ),
+                ),
+
+                const SizedBox(height: 8),
+
+                Text(
+                  '\$${exercise.price.toStringAsFixed(2)}',
+                  style: const TextStyle(
+                    fontSize: 20,
+                    color: Color(0xFF16834A),
+                    fontWeight: FontWeight.bold,
                   ),
                 ),
 
@@ -247,52 +233,21 @@ class _ExerciseDetailsPageState extends State<ExerciseDetailsPage> {
 
                 const SizedBox(height: 12),
 
-                FutureBuilder<List<Map<String, dynamic>>>(
-                  future: stepsFuture,
-                  builder: (context, snapshot) {
-                    if (snapshot.connectionState == ConnectionState.waiting) {
-                      return const Center(
-                        child: Padding(
-                          padding: EdgeInsets.all(20),
-                          child: CircularProgressIndicator(),
-                        ),
-                      );
-                    }
-
-                    if (snapshot.hasError) {
-                      return const Text(
-                        'Error loading exercise steps.',
-                        style: TextStyle(color: Colors.red),
-                      );
-                    }
-
-                    final steps = snapshot.data ?? [];
-
-                    if (steps.isEmpty) {
-                      return Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(15),
-                        ),
-                        child: const Text(
-                          'No instructions available for this exercise yet.',
-                          style: TextStyle(color: Colors.grey, fontSize: 13),
-                        ),
-                      );
-                    }
-
-                    return Column(
-                      children: steps.map((step) {
-                        return instructionItem(
-                          step['step_number'].toString(),
-                          step['title'].toString(),
-                          step['description'].toString(),
-                        );
-                      }).toList(),
-                    );
-                  },
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(15),
+                  ),
+                  child: Text(
+                    'Use the ${exercise.equipment} and keep your movement controlled. ${exercise.description}',
+                    style: const TextStyle(
+                      color: Colors.black54,
+                      fontSize: 13,
+                      height: 1.5,
+                    ),
+                  ),
                 ),
 
                 const SizedBox(height: 25),
@@ -397,7 +352,7 @@ class _ExerciseDetailsPageState extends State<ExerciseDetailsPage> {
                                 : Icons.add_circle_outline,
                           ),
                     label: Text(
-                      isAdded ? 'Remove from My Plan' : 'Add to My Plan',
+                      isAdded ? 'Remove from Plan' : 'Add to Basket',
                     ),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: isAdded

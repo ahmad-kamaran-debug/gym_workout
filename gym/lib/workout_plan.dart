@@ -1,369 +1,241 @@
 import 'package:flutter/material.dart';
 
-import 'database/database_helper.dart';
 import 'models/workout_exercise.dart';
 import 'exercise_details_page.dart';
 
-// Shared Workout Plan
 class WorkoutPlan extends ChangeNotifier {
-  WorkoutPlan._() {
-    _initialLoad = load();
-  }
+  WorkoutPlan._();
 
-  static final WorkoutPlan instance = WorkoutPlan._();
+  static final instance = WorkoutPlan._();
 
+  // Exercises waiting to be purchased.
+  final List<WorkoutExercise> cart = [];
+  // Exercises purchased by the user and shown in My Workouts.
   final List<WorkoutExercise> exercises = [];
+  bool get isLoading => false;
 
-  late final Future<void> _initialLoad;
+  bool contains(WorkoutExercise exercise) =>
+      isInCart(exercise) || isPurchased(exercise);
 
-  bool isLoading = false;
+  bool isInCart(WorkoutExercise exercise) => cart.any(
+    (item) => item.name == exercise.name && item.bodyPart == exercise.bodyPart,
+  );
 
-  // Load selected exercises from SQLite
-  Future<void> load() async {
-    isLoading = true;
-    notifyListeners();
+  bool isPurchased(WorkoutExercise exercise) => exercises.any(
+    (item) => item.name == exercise.name && item.bodyPart == exercise.bodyPart,
+  );
 
-    try {
-      final rows = await DatabaseHelper.instance.getWorkoutPlan();
-
-      exercises
-        ..clear()
-        ..addAll(rows.map((row) => WorkoutExercise.fromMap(row)));
-    } finally {
-      isLoading = false;
-      notifyListeners();
-    }
-  }
-
-  // Check if exercise already exists
-  bool contains(WorkoutExercise exercise) {
-    return exercises.any(
-      (item) =>
-          item.id == exercise.id ||
-          (item.name == exercise.name && item.bodyPart == exercise.bodyPart),
-    );
-  }
-
-  // Add exercise to SQLite
   Future<void> add(WorkoutExercise exercise) async {
-    await _initialLoad;
-
     if (contains(exercise)) return;
-
-    if (exercise.id == null) {
-      exercises.add(exercise);
-      notifyListeners();
-      return;
-    }
-
-    await DatabaseHelper.instance.addToWorkoutPlan(exercise.id!);
-
-    await load();
-  }
-
-  // Remove exercise from SQLite
-  Future<void> remove(WorkoutExercise exercise) async {
-    await _initialLoad;
-
-    if (exercise.id == null) {
-      exercises.removeWhere(
-        (item) =>
-            item.name == exercise.name && item.bodyPart == exercise.bodyPart,
-      );
-
-      notifyListeners();
-      return;
-    }
-
-    await DatabaseHelper.instance.removeExerciseFromWorkoutPlan(exercise.id!);
-
-    await load();
-  }
-
-  // Clear all selected exercises
-  Future<void> clear() async {
-    await _initialLoad;
-
-    await DatabaseHelper.instance.clearWorkoutPlan();
-
-    exercises.clear();
+    cart.add(exercise);
     notifyListeners();
+  }
+
+  Future<void> remove(WorkoutExercise exercise) async {
+    await removeFromCart(exercise);
+  }
+
+  Future<void> removeFromCart(WorkoutExercise exercise) async {
+    cart.removeWhere(
+      (item) =>
+          item.name == exercise.name && item.bodyPart == exercise.bodyPart,
+    );
+    notifyListeners();
+  }
+
+  Future<void> removePurchased(WorkoutExercise exercise) async {
+    exercises.removeWhere(
+      (item) =>
+          item.name == exercise.name && item.bodyPart == exercise.bodyPart,
+    );
+    notifyListeners();
+  }
+
+  Future<void> clear() async {
+    cart.clear();
+    notifyListeners();
+  }
+
+  Future<int> purchaseCart() async {
+    final purchasedCount = cart.length;
+    exercises.addAll(cart);
+    cart.clear();
+    notifyListeners();
+    return purchasedCount;
   }
 }
 
-// Basket Button
 class WorkoutBasketButton extends StatelessWidget {
   const WorkoutBasketButton({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: WorkoutPlan.instance,
-      builder: (context, child) {
-        final count = WorkoutPlan.instance.exercises.length;
-
-        return IconButton(
-          tooltip: 'My Workout Plan',
-          onPressed: () {
-            showModalBottomSheet(
-              context: context,
-              isScrollControlled: true,
-              backgroundColor: Colors.transparent,
-              builder: (context) {
-                return const WorkoutBasketSheet();
-              },
-            );
-          },
-          icon: Stack(
-            clipBehavior: Clip.none,
-            children: [
-              const Icon(
-                Icons.assignment_outlined,
-                color: Colors.black87,
-                size: 27,
-              ),
-              if (count > 0)
-                Positioned(
-                  right: -8,
-                  top: -7,
-                  child: CircleAvatar(
-                    radius: 9,
-                    backgroundColor: Colors.red,
-                    child: Text(
-                      '$count',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 10,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        );
-      },
-    );
-  }
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: WorkoutPlan.instance,
+    builder: (context, child) => IconButton(
+      tooltip: 'My Workout Plan',
+      onPressed: () => showModalBottomSheet(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: Colors.transparent,
+        builder: (_) => const WorkoutBasketSheet(),
+      ),
+      icon: Badge(
+        label: Text('${WorkoutPlan.instance.cart.length}'),
+        isLabelVisible: WorkoutPlan.instance.cart.isNotEmpty,
+        child: const Icon(Icons.assignment_outlined, color: Colors.black87),
+      ),
+    ),
+  );
 }
 
-// Workout Basket
 class WorkoutBasketSheet extends StatelessWidget {
   const WorkoutBasketSheet({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: WorkoutPlan.instance,
-      builder: (context, child) {
-        final exercises = WorkoutPlan.instance.exercises;
-
-        return Container(
-          height: MediaQuery.of(context).size.height * 0.72,
-          padding: const EdgeInsets.all(20),
-          decoration: const BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(25)),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(
-                child: Container(
-                  width: 45,
-                  height: 5,
-                  decoration: BoxDecoration(
-                    color: Colors.grey.shade300,
-                    borderRadius: BorderRadius.circular(10),
-                  ),
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: WorkoutPlan.instance,
+    builder: (context, child) {
+      final exercises = WorkoutPlan.instance.cart;
+      final total = exercises.fold<double>(0, (sum, item) => sum + item.price);
+      return Container(
+        height: MediaQuery.sizeOf(context).height * .72,
+        padding: const EdgeInsets.all(20),
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(25)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 45,
+                height: 5,
+                decoration: BoxDecoration(
+                  color: Colors.black12,
+                  borderRadius: BorderRadius.circular(10),
                 ),
               ),
-
-              const SizedBox(height: 20),
-
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text(
-                    'My Workout Plan',
-                    style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 20),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text(
+                  'My Workout Plan',
+                  style: TextStyle(fontSize: 21, fontWeight: FontWeight.bold),
+                ),
+                Text(
+                  '${exercises.length} Selected',
+                  style: const TextStyle(
+                    color: Color(0xFF1265E8),
+                    fontWeight: FontWeight.bold,
                   ),
-                  Text(
-                    '${exercises.length} Selected',
+                ),
+              ],
+            ),
+            const SizedBox(height: 15),
+            if (exercises.isEmpty)
+              const Expanded(
+                child: Center(child: Text('Your workout plan is empty')),
+              )
+            else
+              Expanded(
+                child: ListView.separated(
+                  itemCount: exercises.length,
+                  separatorBuilder: (_, _) => const SizedBox(height: 8),
+                  itemBuilder: (context, index) {
+                    final exercise = exercises[index];
+                    return ListTile(
+                      leading: ClipRRect(
+                        borderRadius: BorderRadius.circular(10),
+                        child: Image(
+                          image: exercise.image,
+                          width: 50,
+                          height: 50,
+                          fit: BoxFit.cover,
+                        ),
+                      ),
+                      title: Text(exercise.name),
+                      subtitle: Text(
+                        '${exercise.sets} sets × ${exercise.reps} reps  •  \$${exercise.price.toStringAsFixed(2)}',
+                      ),
+                      onTap: () {
+                        Navigator.pop(context);
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute<void>(
+                            builder: (_) =>
+                                ExerciseDetailsPage(exercise: exercise),
+                          ),
+                        );
+                      },
+                      trailing: IconButton(
+                        icon: const Icon(
+                          Icons.delete_outline,
+                          color: Colors.red,
+                        ),
+                        onPressed: () => WorkoutPlan.instance.remove(exercise),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            if (exercises.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  child: Text(
+                    'Total: \$${total.toStringAsFixed(2)}',
                     style: const TextStyle(
-                      color: Color(0xFF1265E8),
+                      fontSize: 17,
                       fontWeight: FontWeight.bold,
+                      color: Color(0xFF16834A),
                     ),
                   ),
-                ],
+                ),
               ),
-
-              const SizedBox(height: 15),
-
-              if (WorkoutPlan.instance.isLoading)
-                const Expanded(
-                  child: Center(child: CircularProgressIndicator()),
-                )
-              else if (exercises.isEmpty)
-                const Expanded(
-                  child: Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.assignment_outlined,
-                          size: 65,
-                          color: Colors.grey,
-                        ),
-                        SizedBox(height: 12),
-                        Text(
-                          'Your workout plan is empty',
-                          style: TextStyle(color: Colors.grey, fontSize: 16),
-                        ),
-                        SizedBox(height: 5),
-                        Text(
-                          'Add exercises using the + button',
-                          style: TextStyle(color: Colors.grey, fontSize: 12),
-                        ),
-                      ],
-                    ),
-                  ),
-                )
-              else
-                Expanded(
-                  child: ListView.separated(
-                    itemCount: exercises.length,
-                    separatorBuilder: (context, index) {
-                      return const SizedBox(height: 8);
-                    },
-                    itemBuilder: (context, index) {
-                      final exercise = exercises[index];
-
-                      return InkWell(
-                        borderRadius: BorderRadius.circular(14),
-                        onTap: () {
-                          Navigator.pop(context);
-
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) {
-                                return ExerciseDetailsPage(exercise: exercise);
-                              },
-                            ),
-                          );
-                        },
-                        child: Container(
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFF5F7FB),
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                          child: Row(
-                            children: [
-                              Container(
-                                width: 50,
-                                height: 50,
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFE8F1FF),
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                child: Icon(
-                                  exercise.icon,
-                                  color: const Color(0xFF1265E8),
-                                  size: 25,
-                                ),
-                              ),
-
-                              const SizedBox(width: 12),
-
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      exercise.name,
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: 14,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      '${exercise.bodyPart} • ${exercise.sets} • ${exercise.reps}',
-                                      style: const TextStyle(
-                                        color: Colors.grey,
-                                        fontSize: 11,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 3),
-                                    Text(
-                                      '${exercise.duration}s',
-                                      style: const TextStyle(
-                                        color: Colors.grey,
-                                        fontSize: 11,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-
-                              const Icon(
-                                Icons.chevron_right,
-                                color: Colors.grey,
-                              ),
-
-                              IconButton(
-                                onPressed: () async {
-                                  await WorkoutPlan.instance.remove(exercise);
-                                },
-                                icon: const Icon(
-                                  Icons.delete_outline,
-                                  color: Colors.red,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                ),
-
-              const SizedBox(height: 11),
-
-              if (exercises.isNotEmpty)
-                SizedBox(
-                  width: double.infinity,
-                  child: OutlinedButton(
-                    onPressed: () async {
-                      await WorkoutPlan.instance.clear();
-                    },
-                    child: const Text(
-                      'Clear All Exercises',
-                      style: TextStyle(color: Colors.red),
-                    ),
-                  ),
-                ),
-
+            if (exercises.isNotEmpty)
               SizedBox(
                 width: double.infinity,
-                child: ElevatedButton(
-                  onPressed: () {
-                    Navigator.pop(context);
-                  },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF1265E8),
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.all(15),
-                  ),
-                  child: const Text('Close'),
+                child: Column(
+                  children: [
+                    FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size.fromHeight(48),
+                        backgroundColor: const Color(0xFF1265E8),
+                      ),
+                      onPressed: () async {
+                        final messenger = ScaffoldMessenger.of(context);
+                        final count = await WorkoutPlan.instance.purchaseCart();
+                        if (!context.mounted) return;
+                        Navigator.pop(context);
+                        messenger.showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              '$count exercise${count == 1 ? '' : 's'} added to My Workouts',
+                            ),
+                          ),
+                        );
+                      },
+                      icon: const Icon(Icons.shopping_bag_outlined),
+                      label: Text('Buy • \$${total.toStringAsFixed(2)}'),
+                    ),
+                    const SizedBox(height: 6),
+                    TextButton(
+                      onPressed: WorkoutPlan.instance.clear,
+                      child: const Text(
+                        'Clear Basket',
+                        style: TextStyle(color: Colors.red),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-            ],
-          ),
-        );
-      },
-    );
-  }
+          ],
+        ),
+      );
+    },
+  );
 }

@@ -1,66 +1,65 @@
 import 'package:flutter/material.dart';
 
 class WorkoutExercise {
-  final int? id;
-
   final String name;
   final String bodyPart;
   final String description;
-
+  final String equipment;
+  final double price;
+  final ImageProvider image;
+  final String? videoUrl;
+  final int maxStock;
+  final int duration;
   final int sets;
   final int reps;
-  final int duration;
-  final String? imagePath;
-
-  final int iconCodePoint;
-  final String iconFontFamily;
-  final String? iconFontPackage;
 
   const WorkoutExercise({
-    this.id,
     required this.name,
-    this.bodyPart = '',
+    required this.bodyPart,
     required this.description,
-    this.sets = 0,
-    this.reps = 0,
+    required this.equipment,
+    required this.price,
+    required this.image,
+    this.videoUrl,
+    required this.maxStock,
+    required this.sets,
+    required this.reps,
     this.duration = 0,
-    this.imagePath,
-    this.iconCodePoint = 0xe3af,
-    this.iconFontFamily = 'MaterialIcons',
-    this.iconFontPackage,
   });
 
-  // Convert SQLite row to WorkoutExercise
-  factory WorkoutExercise.fromMap(Map<String, dynamic> map) {
-    return WorkoutExercise(
-      id: map['id'] as int?,
-      name: map['name']?.toString() ?? '',
-      bodyPart:
-          map['body_part_name']?.toString() ??
-          map['bodyPart']?.toString() ??
-          '',
-      description: map['description']?.toString() ?? '',
-      sets: (map['sets'] as num?)?.toInt() ?? 0,
-      reps: (map['reps'] as num?)?.toInt() ?? 0,
-      duration: (map['duration'] as num?)?.toInt() ?? 0,
-      imagePath: map['image_path']?.toString(),
-      iconCodePoint:
-          (map['icon_code_point'] as num?)?.toInt() ??
-          Icons.fitness_center.codePoint,
-      iconFontFamily: map['icon_font_family']?.toString() ?? 'MaterialIcons',
-      iconFontPackage: map['icon_font_package']?.toString(),
-    );
-  }
+  IconData get icon => Icons.fitness_center;
 
-  // Get IconData
-  IconData get icon {
-    return IconData(
-      // ignore: non_const_argument_for_const_parameter
-      iconCodePoint,
-      // ignore: non_const_argument_for_const_parameter
-      fontFamily: iconFontFamily,
-      // ignore: non_const_argument_for_const_parameter
-      fontPackage: iconFontPackage,
-    );
-  }
+  int setsFor(String level) => switch (level) {
+    'Beginner' => sets > 2 ? sets - 1 : sets,
+    'Advanced' => sets + 1,
+    _ => sets,
+  };
+
+  int repsFor(String level) => switch (level) {
+    'Beginner' => reps > 7 ? reps - 2 : reps,
+    'Advanced' => reps + 2,
+    _ => reps,
+  };
+
+  WorkoutExercise forLevel(String level) => WorkoutExercise(
+    name: name,
+    bodyPart: bodyPart,
+    description: description,
+    equipment: equipment,
+    price: price,
+    image: image,
+    videoUrl: videoUrl,
+    maxStock: maxStock,
+    duration: duration,
+    sets: setsFor(level),
+    reps: repsFor(level),
+  );
+}
+
+class BodyPart {
+  final String name;
+  final String imagePath;
+  final IconData icon;
+
+  const BodyPart(this.name, this.imagePath, this.icon);
 }

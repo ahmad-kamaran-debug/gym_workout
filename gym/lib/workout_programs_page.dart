@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../database/database_helper.dart';
-import '../models/workout_exercise.dart';
+import 'data/exercises.dart';
+import 'models/workout_exercise.dart';
 import 'exercise_details_page.dart';
 import 'workout_plan.dart';
 
@@ -20,104 +20,51 @@ class WorkoutProgramsPage extends StatefulWidget {
 }
 
 class _WorkoutProgramsPageState extends State<WorkoutProgramsPage> {
-  List<Map<String, dynamic>> exercises = [];
+  late final List<WorkoutExercise> exercises;
   String? bodyPartImagePath;
   String selectedLevel = 'Beginner';
-  bool isLoading = true;
 
   @override
   void initState() {
     super.initState();
-    loadExercises();
-  }
-
-  Future<void> loadExercises() async {
-    try {
-      final rows = await DatabaseHelper.instance.getExercisesByBodyPart(
-        widget.bodyPart,
-      );
-      final bodyPart = await DatabaseHelper.instance.getBodyPartByName(
-        widget.bodyPart,
-      );
-      if (!mounted) return;
-      setState(() {
-        exercises = rows;
-        bodyPartImagePath = bodyPart?['image'] as String?;
-        isLoading = false;
-      });
-    } catch (error) {
-      if (!mounted) return;
-      setState(() => isLoading = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not load exercises: $error')),
-      );
+    exercises = exercisesForBodyPart(widget.bodyPart);
+    for (final part in bodyParts) {
+      if (part.name == widget.bodyPart) bodyPartImagePath = part.imagePath;
     }
   }
 
-  Future<Map<String, dynamic>?> getLevelData(int exerciseId, String level) {
-    return DatabaseHelper.instance.getExerciseLevel(exerciseId, level);
-  }
-
-  Future<void> toggleExercise(Map<String, dynamic> row, String level) async {
-    try {
-      final levelData = await getLevelData(row['id'] as int, level);
-      if (levelData == null) return;
-
-      final exercise = _toWorkoutExercise(row, levelData);
-      final wasAdded = WorkoutPlan.instance.contains(exercise);
-      if (wasAdded) {
-        await WorkoutPlan.instance.remove(exercise);
-      } else {
-        await WorkoutPlan.instance.add(exercise);
-      }
-
-      if (!mounted) return;
+  Future<void> toggleExercise(WorkoutExercise sourceExercise) async {
+    final exercise = sourceExercise.forLevel(selectedLevel);
+    final plan = WorkoutPlan.instance;
+    if (plan.isPurchased(exercise)) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            wasAdded ? 'Removed from your plan' : 'Added to your plan',
-          ),
-          duration: const Duration(seconds: 2),
+        const SnackBar(content: Text('Already purchased in My Workouts')),
+      );
+      return;
+    }
+    final wasAdded = plan.isInCart(exercise);
+    if (wasAdded) {
+      await plan.removeFromCart(exercise);
+    } else {
+      await plan.add(exercise);
+    }
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          wasAdded ? 'Removed from your plan' : 'Added to your plan',
         ),
-      );
-    } catch (error) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not update your plan: $error')),
-      );
-    }
-  }
-
-  void openExerciseDetails(
-    Map<String, dynamic> row,
-    Map<String, dynamic> levelData,
-  ) {
-    Navigator.push(
-      context,
-      MaterialPageRoute<void>(
-        builder: (_) =>
-            ExerciseDetailsPage(exercise: _toWorkoutExercise(row, levelData)),
       ),
     );
   }
 
-  WorkoutExercise _toWorkoutExercise(
-    Map<String, dynamic> row,
-    Map<String, dynamic> levelData,
-  ) {
-    return WorkoutExercise(
-      id: row['id'] as int,
-      name: row['name'] as String,
-      description: row['description'] as String? ?? '',
-      sets: (levelData['sets'] as num?)?.toInt() ?? 0,
-      reps: (levelData['reps'] as num?)?.toInt() ?? 0,
-      duration: (row['duration'] as num?)?.toInt() ?? 0,
-      imagePath: row['image_path'] as String?,
-      iconCodePoint:
-          (row['icon_code_point'] as num?)?.toInt() ??
-          Icons.fitness_center.codePoint,
-      iconFontFamily: row['icon_font_family'] as String? ?? 'MaterialIcons',
-      iconFontPackage: row['icon_font_package'] as String?,
+  void openExerciseDetails(WorkoutExercise exercise) {
+    Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            ExerciseDetailsPage(exercise: exercise.forLevel(selectedLevel)),
+      ),
     );
   }
 
@@ -125,17 +72,15 @@ class _WorkoutProgramsPageState extends State<WorkoutProgramsPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: _page,
-      body: isLoading
-          ? const Center(child: CircularProgressIndicator(color: _blue))
-          : AnimatedBuilder(
-              animation: WorkoutPlan.instance,
-              builder: (context, _) => CustomScrollView(
-                slivers: [
-                  SliverToBoxAdapter(child: _buildHero(context)),
-                  SliverToBoxAdapter(child: _buildWorkoutContent()),
-                ],
-              ),
-            ),
+      body: AnimatedBuilder(
+        animation: WorkoutPlan.instance,
+        builder: (context, _) => CustomScrollView(
+          slivers: [
+            SliverToBoxAdapter(child: _buildHero(context)),
+            SliverToBoxAdapter(child: _buildWorkoutContent()),
+          ],
+        ),
+      ),
     );
   }
 
@@ -198,7 +143,15 @@ class _WorkoutProgramsPageState extends State<WorkoutProgramsPage> {
                     icon: Icons.arrow_back_ios_new,
                     onPressed: () => Navigator.pop(context),
                   ),
-                  _roundHeroButton(icon: Icons.more_vert, onPressed: () {}),
+                  _roundHeroButton(
+                    icon: Icons.assignment_outlined,
+                    onPressed: () => showModalBottomSheet<void>(
+                      context: context,
+                      isScrollControlled: true,
+                      backgroundColor: Colors.transparent,
+                      builder: (_) => const WorkoutBasketSheet(),
+                    ),
+                  ),
                 ],
               ),
               const Spacer(),
@@ -320,59 +273,21 @@ class _WorkoutProgramsPageState extends State<WorkoutProgramsPage> {
             )
           else
             ...exercises.asMap().entries.map((entry) {
-              final row = entry.value;
-              final exerciseId = row['id'] as int;
-              final isAdded = WorkoutPlan.instance.exercises.any(
-                (item) => item.id == exerciseId,
-              );
+              final exercise = entry.value;
+              final isAdded = WorkoutPlan.instance.contains(exercise);
               return Padding(
                 padding: const EdgeInsets.only(bottom: 12),
                 child: _ExerciseCard(
                   index: entry.key + 1,
-                  row: row,
+                  exercise: exercise,
                   selectedLevel: selectedLevel,
                   isAdded: isAdded,
-                  getLevelData: (level) => getLevelData(exerciseId, level),
-                  onOpen: (levelData) => openExerciseDetails(row, levelData),
-                  onToggle: () => toggleExercise(row, selectedLevel),
+                  onOpen: () => openExerciseDetails(exercise),
+                  onToggle: () => toggleExercise(exercise),
                 ),
               );
             }),
-          const SizedBox(height: 2),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 15),
-            decoration: BoxDecoration(
-              color: const Color(0xFFE5EDFF),
-              borderRadius: BorderRadius.circular(24),
-            ),
-            child: const Row(
-              children: [
-                Text('🏆', style: TextStyle(fontSize: 34)),
-                SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Pro Tip',
-                        style: TextStyle(
-                          color: _blue,
-                          fontWeight: FontWeight.w800,
-                          fontSize: 17,
-                        ),
-                      ),
-                      SizedBox(height: 3),
-                      Text(
-                        'Focus on proper form before adding weight.',
-                        style: TextStyle(color: _ink, fontSize: 13),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
+          
         ],
       ),
     );
@@ -430,157 +345,152 @@ class _WorkoutProgramsPageState extends State<WorkoutProgramsPage> {
 
 class _ExerciseCard extends StatelessWidget {
   final int index;
-  final Map<String, dynamic> row;
+  final WorkoutExercise exercise;
   final String selectedLevel;
   final bool isAdded;
-  final Future<Map<String, dynamic>?> Function(String) getLevelData;
-  final ValueChanged<Map<String, dynamic>> onOpen;
+  final VoidCallback onOpen;
   final Future<void> Function() onToggle;
 
   const _ExerciseCard({
     required this.index,
-    required this.row,
+    required this.exercise,
     required this.selectedLevel,
     required this.isAdded,
-    required this.getLevelData,
     required this.onOpen,
     required this.onToggle,
   });
 
   @override
   Widget build(BuildContext context) {
-    final exerciseId = row['id'] as int;
-    return FutureBuilder<Map<String, dynamic>?>(
-      key: ValueKey('$exerciseId-$selectedLevel'),
-      future: getLevelData(selectedLevel),
-      builder: (context, snapshot) {
-        final levelData = snapshot.data;
-        final sets = (levelData?['sets'] as num?)?.toInt() ?? 0;
-        final reps = (levelData?['reps'] as num?)?.toInt() ?? 0;
-        final duration = (row['duration'] as num?)?.toInt() ?? 0;
-        final exerciseName = row['name']?.toString() ?? '';
-        final imagePath = row['image_path']?.toString();
-
-        return Material(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(22),
-          child: InkWell(
-            onTap: levelData == null ? null : () => onOpen(levelData),
+    final sets = exercise.setsFor(selectedLevel);
+    final reps = exercise.repsFor(selectedLevel);
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(22),
+      child: InkWell(
+        onTap: onOpen,
+        borderRadius: BorderRadius.circular(22),
+        child: Container(
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(22),
-            child: Container(
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(22),
-                border: Border.all(color: const Color(0xFFE7EAF3)),
-                boxShadow: const [
-                  BoxShadow(
-                    color: Color(0x0A17243B),
-                    blurRadius: 12,
-                    offset: Offset(0, 4),
-                  ),
-                ],
+            border: Border.all(color: const Color(0xFFE7EAF3)),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x0A17243B),
+                blurRadius: 12,
+                offset: Offset(0, 4),
               ),
-              child: Row(
-                children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(16),
-                    child: SizedBox(
-                      width: 86,
-                      height: 100,
-                      child: _exerciseThumbnail(imagePath, exerciseName),
+            ],
+          ),
+          child: Row(
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(16),
+                child: SizedBox(
+                  width: 86,
+                  height: 100,
+                  child: Image(image: exercise.image, fit: BoxFit.cover),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '$index. ${exercise.name}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: _ink,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                    const SizedBox(height: 4),
+                    Text(
+                      exercise.description,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: _muted,
+                        height: 1.2,
+                        fontSize: 12,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      'Equipment: ${exercise.equipment}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: _blue,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '\$${exercise.price.toStringAsFixed(2)}  •  ${exercise.maxStock} available',
+                      style: const TextStyle(
+                        color: Color(0xFF16834A),
+                        fontSize: 13,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    const SizedBox(height: 9),
+                    Wrap(
+                      spacing: 10,
+                      runSpacing: 5,
                       children: [
-                        Text(
-                          '$index. ${row['name'] ?? ''}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: _ink,
-                            fontSize: 15,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          row['description'] ?? '',
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: _muted,
-                            height: 1.2,
-                            fontSize: 12,
-                          ),
-                        ),
-                        const SizedBox(height: 3),
-                        Text(
-                          'Equipment: ${row['equipment'] ?? ''}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: _blue,
-                            fontSize: 10,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        const SizedBox(height: 9),
-                        Wrap(
-                          spacing: 10,
-                          runSpacing: 5,
-                          children: [
-                            _metaItem(Icons.fitness_center, '$sets Sets'),
-                            _metaItem(Icons.repeat, '$reps Reps'),
-                            _metaItem(
-                              Icons.access_time,
-                              duration > 0 ? '$duration sec' : '--',
-                            ),
-                          ],
+                        _metaItem(Icons.fitness_center, '$sets Sets'),
+                        _metaItem(Icons.repeat, '$reps Reps'),
+                        _metaItem(
+                          Icons.access_time,
+                          exercise.duration > 0
+                              ? '${exercise.duration} sec'
+                              : '--',
                         ),
                       ],
                     ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 4),
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: const BoxDecoration(
+                      color: _blue,
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.chevron_right,
+                      color: Colors.white,
+                      size: 28,
+                    ),
                   ),
-                  const SizedBox(width: 4),
-                  Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        width: 40,
-                        height: 40,
-                        decoration: const BoxDecoration(
-                          color: _blue,
-                          shape: BoxShape.circle,
-                        ),
-                        child: const Icon(
-                          Icons.chevron_right,
-                          color: Colors.white,
-                          size: 28,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      IconButton(
-                        visualDensity: VisualDensity.compact,
-                        tooltip: isAdded ? 'Remove from plan' : 'Add to plan',
-                        onPressed: () async => onToggle(),
-                        icon: Icon(
-                          isAdded
-                              ? Icons.check_circle
-                              : Icons.add_circle_outline,
-                          color: isAdded ? Colors.green : _blue,
-                          size: 23,
-                        ),
-                      ),
-                    ],
+                  const SizedBox(height: 2),
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    tooltip: isAdded ? 'In your plan' : 'Add to basket',
+                    onPressed: () async => onToggle(),
+                    icon: Icon(
+                      isAdded ? Icons.check_circle : Icons.add_circle_outline,
+                      color: isAdded ? Colors.green : _blue,
+                      size: 23,
+                    ),
                   ),
                 ],
               ),
-            ),
+            ],
           ),
-        );
-      },
+        ),
+      ),
     );
   }
 
@@ -592,53 +502,6 @@ class _ExerciseCard extends StatelessWidget {
         const SizedBox(width: 3),
         Text(label, style: const TextStyle(color: _ink, fontSize: 10)),
       ],
-    );
-  }
-
-  String? _exerciseImage(String name) {
-    switch (name.toLowerCase()) {
-      case 'bench press':
-        return 'assets/images/exercises/bench_press.jpg';
-      case 'incline dumbbell press':
-        return 'assets/images/exercises/incline_dumbbell_press.jpg';
-      case 'chest dips':
-        return 'assets/images/exercises/chest_dips.jpg';
-      case 'chest fly':
-      case 'cable chest fly':
-        return 'assets/images/exercises/cable_chest_fly.jpg';
-      default:
-        return null;
-    }
-  }
-
-  Widget _exerciseThumbnail(String? imagePath, String name) {
-    const placeholder = DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFFDCE9FF), Color(0xFFF0F5FF)],
-        ),
-      ),
-      child: Icon(Icons.fitness_center, color: _blue, size: 39),
-    );
-    final fallbackPath = _exerciseImage(name);
-    final path = imagePath ?? fallbackPath;
-    if (path == null) return placeholder;
-
-    return Image.asset(
-      path,
-      fit: BoxFit.cover,
-      errorBuilder: (context, error, stackTrace) {
-        if (fallbackPath != null && fallbackPath != path) {
-          return Image.asset(
-            fallbackPath,
-            fit: BoxFit.cover,
-            errorBuilder: (context, error, stackTrace) => placeholder,
-          );
-        }
-        return placeholder;
-      },
     );
   }
 }
