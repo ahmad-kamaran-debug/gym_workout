@@ -25,41 +25,34 @@ class BodyFocusPage extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(22),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [Color(0xFF0755C9), Color(0xFF258BFA)],
+          ClipRRect(
+            borderRadius: BorderRadius.circular(22),
+            child: Container(
+              width: double.infinity,
+              constraints: const BoxConstraints(minHeight: 240),
+              padding: const EdgeInsets.all(22),
+              decoration: BoxDecoration(
+                image: const DecorationImage(
+                  image: NetworkImage('https://images.unsplash.com/photo-1576013551627-0cc20b96c2a7?auto=format&fit=crop&w=1400&q=85'),
+                  fit: BoxFit.cover,
+                  colorFilter: ColorFilter.mode(Color(0x99002448), BlendMode.srcATop),
+                ),
+                gradient: const LinearGradient(
+                  colors: [Color(0xFF0755C9), Color(0xFF258BFA)],
+                ),
+                borderRadius: BorderRadius.circular(22),
               ),
-              borderRadius: BorderRadius.circular(22),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  appWord(context, 'welcome'),
-                  style: TextStyle(
-                    color: Colors.white70,
-                    letterSpacing: 1.2,
-                    fontSize: 12,
-                  ),
-                ),
-                SizedBox(height: 10),
-                Text(
-                  appWord(context, 'chooseBodyFocus'),
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 23,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                SizedBox(height: 8),
-                Text(
-                  appWord(context, 'selectMuscleGroup'),
-                  style: TextStyle(color: Colors.white, fontSize: 13),
-                ),
-              ],
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const SizedBox(height: 10),
+                  Text(appWord(context, 'gymPromotionTitle'),
+                    style: const TextStyle(color: Colors.white, fontSize: 23, fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 8),
+                  Text(appWord(context, 'gymPromotionDescription'),
+                    style: const TextStyle(color: Colors.white, fontSize: 14)),
+                ],
+              ),
             ),
           ),
           const SizedBox(height: 25),
@@ -152,3 +145,5 @@ class BodyFocusPage extends StatelessWidget {
     ),
   );
 }
+
+

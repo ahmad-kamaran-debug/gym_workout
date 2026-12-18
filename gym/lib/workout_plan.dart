@@ -70,6 +70,29 @@ class PurchasedWorkout {
       : 0;
 }
 
+String workoutKey(WorkoutExercise e) => '${e.bodyPart}:${e.name}';
+
+class BundleQuote {
+  BundleQuote(Iterable<WorkoutExercise> items)
+      : items = {for (final e in items) workoutKey(e): e}.values.toList();
+
+  final List<WorkoutExercise> items;
+  int get subtotal => items.fold(0, (sum, e) => sum + e.price);
+  bool get eligible => items.length >= 5;
+  // Prices are whole dollars. Calculate in cents to avoid rounding errors.
+  int get discountCents => eligible ? subtotal * 10 : 0;
+  int get totalCents => subtotal * 100 - discountCents;
+}
+
+class BundlePurchase {
+  const BundlePurchase(this.id, this.date, this.names, this.subtotal, this.discountCents);
+  final String id;
+  final DateTime date;
+  final List<String> names;
+  final int subtotal;
+  final int discountCents;
+}
+
 class WorkoutPlan extends ChangeNotifier {
   WorkoutPlan._();
 
@@ -118,6 +141,12 @@ class WorkoutPlan extends ChangeNotifier {
           );
         }).toList();
         _purchasedWorkouts.addAll(purchases);
+        for (final entry in (data['bundles'] as List? ?? const [])) {
+          final b = entry as Map<String, dynamic>;
+          _bundles.add(BundlePurchase(b['id'] as String,
+            DateTime.parse(b['date'] as String), (b['names'] as List).cast<String>(),
+            b['subtotal'] as int, b['discountCents'] as int));
+        }
         _offers.addAll(offers.map((offer) =>
             offer.canActivate ||
                     (offer.offerStatus == 'pending' && offer.purchaseId.startsWith('local_'))
@@ -176,6 +205,10 @@ class WorkoutPlan extends ChangeNotifier {
         'expiresAt': o.expiresAt?.toIso8601String(),
       }).toList(),
       'purchaseIds': _recordedPurchaseIds.toList(),
+      'bundles': _bundles.map((b) => {
+        'id': b.id, 'date': b.date.toIso8601String(), 'names': b.names,
+        'subtotal': b.subtotal, 'discountCents': b.discountCents,
+      }).toList(),
     });
     _pendingSave = _pendingSave.then((_) => _preferences.setString(_storageKey, data))
         .catchError((Object error) {
@@ -184,6 +217,9 @@ class WorkoutPlan extends ChangeNotifier {
   }
 
   final List<SwimmingMembershipOffer> _offers = [];
+  final List<BundlePurchase> _bundles = [];
+  List<BundlePurchase> get bundles => List.unmodifiable(_bundles.reversed);
+  BundleQuote get cartQuote => BundleQuote(cart);
   final List<PurchasedWorkout> _purchasedWorkouts = [];
   final Set<String> _recordedPurchaseIds = {};
   SwimmingMembershipOffer? lastPurchaseOffer;
@@ -193,6 +229,12 @@ class WorkoutPlan extends ChangeNotifier {
       List.unmodifiable(_offers.reversed);
   List<PurchasedWorkout> get purchasedWorkouts =>
       List.unmodifiable(_purchasedWorkouts.reversed);
+
+  void _recordBundle(String id, DateTime date, BundleQuote quote) {
+    if (!quote.eligible || _bundles.any((b) => b.id == id)) return;
+    _bundles.add(BundlePurchase(id, date,
+      quote.items.map((e) => e.name).toList(), quote.subtotal, quote.discountCents));
+  }
 
   /// Call this only after a payment provider confirms the order.
   /// Returns the new reward when the combined course total reaches $50.
@@ -211,6 +253,8 @@ class WorkoutPlan extends ChangeNotifier {
     _recordedPurchaseIds.add(purchaseId);
     final items = purchasedItems.toList();
     final purchasedAt = DateTime.now();
+    final quote = BundleQuote(items);
+    _recordBundle(purchaseId, purchasedAt, quote);
     _purchasedWorkouts.addAll(
       items.map((exercise) => PurchasedWorkout(
         exercise: exercise,
@@ -220,10 +264,7 @@ class WorkoutPlan extends ChangeNotifier {
     exercises.addAll(items);
     generateWeeklySchedule();
 
-    final totalAmount = items.fold<double>(
-      0,
-      (sum, item) => sum + item.price,
-    );
+    final totalAmount = quote.totalCents / 100;
     if (totalAmount < 50) {
       _save();
       notifyListeners();
@@ -365,10 +406,11 @@ class WorkoutPlan extends ChangeNotifier {
     lastPurchaseOffer = null;
     final purchasedItems = List<WorkoutExercise>.of(cart);
     final purchasedCount = cart.length;
-    lastPurchaseQualifies =
-        purchasedItems.fold<int>(0, (sum, item) => sum + item.price) >= 50;
+    final quote = BundleQuote(purchasedItems);
+    lastPurchaseQualifies = quote.totalCents >= 5000;
     final purchasedAt = DateTime.now();
     if (confirmedPurchaseId == null || confirmedPurchaseId.trim().isEmpty) {
+      _recordBundle('local_${purchasedAt.microsecondsSinceEpoch}', purchasedAt, quote);
       _purchasedWorkouts.addAll(
         purchasedItems.map(
           (exercise) => PurchasedWorkout(
@@ -383,7 +425,7 @@ class WorkoutPlan extends ChangeNotifier {
       if (lastPurchaseQualifies) {
         final reward = SwimmingMembershipOffer(
           purchaseId: 'local_${purchasedAt.microsecondsSinceEpoch}',
-          totalAmount: purchasedItems.fold<double>(0, (sum, e) => sum + e.price),
+          totalAmount: quote.totalCents / 100,
           offerStatus: 'pending',
           createdAt: purchasedAt,
         );
@@ -407,6 +449,35 @@ class WorkoutPlan extends ChangeNotifier {
     }
     return purchasedCount;
   }
+}
+
+class _BundleCartCard extends StatelessWidget {
+  const _BundleCartCard({required this.quote});
+  final BundleQuote quote;
+
+  @override
+  Widget build(BuildContext context) => Card(
+    color: Theme.of(context).colorScheme.surfaceContainerHigh,
+    child: Padding(
+      padding: const EdgeInsets.all(12),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          ClipRRect(borderRadius: BorderRadius.circular(10),
+            child: Image.asset('assets/images/exercises/bench_press.jpg',
+              width: 54, height: 54, fit: BoxFit.cover)),
+          const SizedBox(width: 12),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(appWord(context, 'bundleOffer'), style: const TextStyle(fontWeight: FontWeight.bold)),
+            Text(appWord(context, 'bundleSubtitle')),
+          ])),
+        ]),
+        const SizedBox(height: 8),
+        Text('${appWord(context, quote.eligible ? 'available' : 'notAvailable')} · ${quote.items.length}/5'),
+        const SizedBox(height: 6),
+        LinearProgressIndicator(value: (quote.items.length / 5).clamp(0.0, 1.0)),
+      ]),
+    ),
+  );
 }
 
 class WorkoutBasketButton extends StatelessWidget {
@@ -443,7 +514,8 @@ class WorkoutBasketSheet extends StatelessWidget {
     animation: WorkoutPlan.instance,
     builder: (context, child) {
       final exercises = WorkoutPlan.instance.cart;
-      final total = exercises.fold<int>(0, (sum, item) => sum + item.price);
+      final quote = WorkoutPlan.instance.cartQuote;
+      final total = (quote.totalCents / 100).toStringAsFixed(2);
       final colors = Theme.of(context).colorScheme;
       return Container(
         height: MediaQuery.sizeOf(context).height * .82,
@@ -512,6 +584,8 @@ class WorkoutBasketSheet extends StatelessWidget {
             ),
             const SizedBox(height: 16),
             Divider(color: colors.outlineVariant),
+            const SizedBox(height: 8),
+            _BundleCartCard(quote: quote),
             const SizedBox(height: 8),
             if (exercises.isEmpty)
               Expanded(
@@ -639,11 +713,11 @@ class WorkoutBasketSheet extends StatelessWidget {
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Text(
-                            appWord(context, 'total'),
+                            appWord(context, 'subtotal'),
                             style: TextStyle(color: colors.onSurfaceVariant),
                           ),
                           Text(
-                            '\$$total',
+                            '\$${quote.subtotal}',
                             style: TextStyle(
                               fontSize: 21,
                               fontWeight: FontWeight.w900,
@@ -652,6 +726,11 @@ class WorkoutBasketSheet extends StatelessWidget {
                           ),
                         ],
                       ),
+                      if (quote.eligible) ...[
+                        Text('${appWord(context, 'bundleDiscount')}: -\$${(quote.discountCents / 100).toStringAsFixed(2)}'),
+                        Text('${appWord(context, 'finalTotal')}: \$$total',
+                          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
+                      ],
                       const SizedBox(height: 12),
                       SizedBox(
                         width: double.infinity,

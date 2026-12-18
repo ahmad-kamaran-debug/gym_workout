@@ -17,21 +17,19 @@ class MyOffersPage extends StatelessWidget {
       animation: WorkoutPlan.instance,
       builder: (context, _) {
         final plan = WorkoutPlan.instance;
-        final orders = <DateTime, double>{};
-        for (final purchase in plan.purchasedWorkouts) {
-          orders.update(purchase.purchasedAt, (total) => total + purchase.exercise.price,
-              ifAbsent: () => purchase.exercise.price.toDouble());
-        }
-        final previews = orders.entries.where((entry) =>
-          entry.value >= 50 && !plan.offers.any((offer) =>
-            offer.purchaseId == 'local_${entry.key.microsecondsSinceEpoch}'),
-        ).toList();
         return Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 760),
             child: ListView(
               padding: const EdgeInsets.all(16),
               children: [
+                _bundleCard(context, plan.cartQuote),
+                for (final bundle in plan.bundles)
+                  Card(child: ListTile(
+                    title: Text(appWord(context, 'bundleOffer')),
+                    subtitle: Text('${bundle.names.join(', ')}\n${appWord(context, 'bundleDiscount')}: \$${(bundle.discountCents / 100).toStringAsFixed(2)}'),
+                  )),
+                const SizedBox(height: 16),
                 _sectionTitle(context, 'purchasedWorkouts'),
                 const SizedBox(height: 12),
                 if (plan.purchasedWorkouts.isEmpty)
@@ -41,19 +39,10 @@ class MyOffersPage extends StatelessWidget {
                     _purchasedWorkoutCard(context, purchased),
                     const SizedBox(height: 12),
                   ],
-                if (plan.offers.isNotEmpty || previews.isNotEmpty) ...[
+                if (plan.offers.isNotEmpty) ...[
                   const SizedBox(height: 14),
                   _sectionTitle(context, 'swimmingReward'),
                   const SizedBox(height: 12),
-                  for (final order in previews) ...[
-                    _offerCard(context, SwimmingMembershipOffer(
-                      purchaseId: 'local_${order.key.microsecondsSinceEpoch}',
-                      totalAmount: order.value,
-                      offerStatus: 'pending',
-                      createdAt: order.key,
-                    )),
-                    const SizedBox(height: 16),
-                  ],
                   for (final offer in plan.offers) ...[
                     _offerCard(context, offer),
                     const SizedBox(height: 16),
@@ -65,6 +54,23 @@ class MyOffersPage extends StatelessWidget {
         );
       },
     ),
+  );
+
+  Widget _bundleCard(BuildContext context, BundleQuote quote) => Card(
+    clipBehavior: Clip.antiAlias,
+    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Image.asset('assets/images/exercises/bench_press.jpg', height: 120, fit: BoxFit.cover),
+      Padding(padding: const EdgeInsets.all(16), child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(appWord(context, 'bundleOffer'), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+          Text(appWord(context, 'bundleSubtitle')),
+          Text(appWord(context, quote.eligible ? 'available' : 'notAvailable')),
+          Text('${quote.items.length}/5'),
+          LinearProgressIndicator(value: (quote.items.length / 5).clamp(0.0, 1.0)),
+        ],
+      )),
+    ]),
   );
 
   Widget _sectionTitle(BuildContext context, String key) => Padding(
