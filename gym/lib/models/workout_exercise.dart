@@ -5,11 +5,9 @@ class WorkoutExercise {
   final String bodyPart;
   final String description;
   final String equipment;
-  final double price;
+  final int price;
   final ImageProvider image;
   final String? videoUrl;
-  final int maxStock;
-  final int duration;
   final int sets;
   final int reps;
 
@@ -21,10 +19,8 @@ class WorkoutExercise {
     required this.price,
     required this.image,
     this.videoUrl,
-    required this.maxStock,
     required this.sets,
     required this.reps,
-    this.duration = 0,
   });
 
   IconData get icon => Icons.fitness_center;
@@ -40,19 +36,23 @@ class WorkoutExercise {
     'Advanced' => reps + 2,
     _ => reps,
   };
+ 
+  int priceFor(String level) => switch (level) {
+    'Beginner' => price > 2 ? price - 2 : price,
+    'Advanced' => price + 4,
+    _ => price,
+  };
 
   WorkoutExercise forLevel(String level) => WorkoutExercise(
     name: name,
     bodyPart: bodyPart,
     description: description,
     equipment: equipment,
-    price: price,
     image: image,
     videoUrl: videoUrl,
-    maxStock: maxStock,
-    duration: duration,
     sets: setsFor(level),
     reps: repsFor(level),
+    price: priceFor(level),
   );
 }
 

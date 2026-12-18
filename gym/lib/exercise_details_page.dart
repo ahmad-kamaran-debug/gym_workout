@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'app_settings.dart';
 import 'exercise_video_player.dart';
 import 'models/workout_exercise.dart';
 import 'workout_plan.dart';
@@ -55,8 +56,8 @@ class _ExerciseDetailsPageState extends State<ExerciseDetailsPage> {
         SnackBar(
           content: Text(
             wasAdded
-                ? 'Exercise removed from your plan'
-                : 'Exercise added to your basket',
+                ? appWord(context, 'exerciseRemoved')
+                : appWord(context, 'exerciseAdded'),
           ),
         ),
       );
@@ -64,7 +65,9 @@ class _ExerciseDetailsPageState extends State<ExerciseDetailsPage> {
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Error updating workout plan: $error')),
+        SnackBar(
+          content: Text('${appWord(context, 'errorUpdatingPlan')}: $error'),
+        ),
       );
     } finally {
       if (mounted) {
@@ -96,17 +99,17 @@ class _ExerciseDetailsPageState extends State<ExerciseDetailsPage> {
     final exercise = widget.exercise;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F8FC),
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       appBar: AppBar(
-        backgroundColor: const Color(0xFFF7F8FC),
+        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
         elevation: 0,
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back, color: Colors.black),
+          icon: Icon(Icons.arrow_back, color: Theme.of(context).colorScheme.onSurface),
           onPressed: () => Navigator.pop(context),
         ),
-        title: const Text(
-          'Exercise Details',
-          style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold),
+        title: Text(
+          appWord(context, 'exerciseDetails'),
+          style: const TextStyle(fontWeight: FontWeight.bold),
         ),
         actions: const [WorkoutBasketButton(), SizedBox(width: 10)],
       ),
@@ -124,7 +127,7 @@ class _ExerciseDetailsPageState extends State<ExerciseDetailsPage> {
                   width: double.infinity,
                   height: 210,
                   decoration: BoxDecoration(
-                    color: const Color(0xFFE8F1FF),
+                  color: Theme.of(context).colorScheme.surfaceContainerHighest,
                     borderRadius: BorderRadius.circular(22),
                   ),
                   child: ClipRRect(
@@ -152,7 +155,7 @@ class _ExerciseDetailsPageState extends State<ExerciseDetailsPage> {
 
                 // Body part
                 Text(
-                  exercise.bodyPart,
+                  appBodyPart(context, exercise.bodyPart),
                   style: const TextStyle(
                     fontSize: 15,
                     color: Color(0xFF1265E8),
@@ -163,7 +166,7 @@ class _ExerciseDetailsPageState extends State<ExerciseDetailsPage> {
                 const SizedBox(height: 8),
 
                 Text(
-                  '\$${exercise.price.toStringAsFixed(2)}',
+                  '\$${exercise.price}',
                   style: const TextStyle(
                     fontSize: 20,
                     color: Color(0xFF16834A),
@@ -179,7 +182,7 @@ class _ExerciseDetailsPageState extends State<ExerciseDetailsPage> {
                     Expanded(
                       child: infoCard(
                         Icons.repeat,
-                        'Sets',
+                        appWord(context, 'sets'),
                         exercise.sets > 0 ? '${exercise.sets}' : 'N/A',
                       ),
                     ),
@@ -187,16 +190,8 @@ class _ExerciseDetailsPageState extends State<ExerciseDetailsPage> {
                     Expanded(
                       child: infoCard(
                         Icons.fitness_center,
-                        'Reps',
+                        appWord(context, 'reps'),
                         exercise.reps > 0 ? '${exercise.reps}' : 'N/A',
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: infoCard(
-                        Icons.access_time,
-                        'Duration',
-                        exercise.duration > 0 ? '${exercise.duration}s' : 'N/A',
                       ),
                     ),
                   ],
@@ -205,8 +200,8 @@ class _ExerciseDetailsPageState extends State<ExerciseDetailsPage> {
                 const SizedBox(height: 25),
 
                 // About exercise
-                const Text(
-                  'About Exercise',
+                Text(
+                  appWord(context, 'aboutExercise'),
                   style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold),
                 ),
 
@@ -214,10 +209,10 @@ class _ExerciseDetailsPageState extends State<ExerciseDetailsPage> {
 
                 Text(
                   exercise.description.isEmpty
-                      ? 'No description available.'
+                      ? appWord(context, 'noDescription')
                       : exercise.description,
-                  style: const TextStyle(
-                    color: Colors.black54,
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
                     fontSize: 14,
                     height: 1.5,
                   ),
@@ -226,8 +221,8 @@ class _ExerciseDetailsPageState extends State<ExerciseDetailsPage> {
                 const SizedBox(height: 25),
 
                 // How to perform
-                const Text(
-                  'How to Perform',
+                Text(
+                  appWord(context, 'howToPerform'),
                   style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold),
                 ),
 
@@ -237,13 +232,13 @@ class _ExerciseDetailsPageState extends State<ExerciseDetailsPage> {
                   width: double.infinity,
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: Theme.of(context).colorScheme.surface,
                     borderRadius: BorderRadius.circular(15),
                   ),
                   child: Text(
                     'Use the ${exercise.equipment} and keep your movement controlled. ${exercise.description}',
-                    style: const TextStyle(
-                      color: Colors.black54,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                       fontSize: 13,
                       height: 1.5,
                     ),
@@ -253,8 +248,8 @@ class _ExerciseDetailsPageState extends State<ExerciseDetailsPage> {
                 const SizedBox(height: 25),
 
                 // Workout progress
-                const Text(
-                  'Your Workout',
+                Text(
+                  appWord(context, 'yourWorkout'),
                   style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold),
                 ),
 
@@ -264,7 +259,7 @@ class _ExerciseDetailsPageState extends State<ExerciseDetailsPage> {
                   width: double.infinity,
                   padding: const EdgeInsets.all(18),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: Theme.of(context).colorScheme.surface,
                     borderRadius: BorderRadius.circular(18),
                   ),
                   child: Column(
@@ -273,9 +268,9 @@ class _ExerciseDetailsPageState extends State<ExerciseDetailsPage> {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          const Text(
-                            'Completed Sets',
-                            style: TextStyle(fontWeight: FontWeight.bold),
+                          Text(
+                            appWord(context, 'completedSets'),
+                            style: const TextStyle(fontWeight: FontWeight.bold),
                           ),
                           Text(
                             '$completedSets / $totalSets',
@@ -314,8 +309,8 @@ class _ExerciseDetailsPageState extends State<ExerciseDetailsPage> {
                           ),
                           child: Text(
                             completedSets < totalSets
-                                ? 'Complete Set'
-                                : 'Workout Completed',
+                                ? appWord(context, 'completeSet')
+                                : appWord(context, 'workoutCompleted'),
                           ),
                         ),
                       ),
@@ -326,7 +321,7 @@ class _ExerciseDetailsPageState extends State<ExerciseDetailsPage> {
                         Center(
                           child: TextButton(
                             onPressed: resetSets,
-                            child: const Text('Reset Progress'),
+                            child: Text(appWord(context, 'resetProgress')),
                           ),
                         ),
                     ],
@@ -352,7 +347,9 @@ class _ExerciseDetailsPageState extends State<ExerciseDetailsPage> {
                                 : Icons.add_circle_outline,
                           ),
                     label: Text(
-                      isAdded ? 'Remove from Plan' : 'Add to Basket',
+                      isAdded
+                          ? appWord(context, 'removeFromPlan')
+                          : appWord(context, 'addToBasket'),
                     ),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: isAdded
@@ -377,7 +374,7 @@ class _ExerciseDetailsPageState extends State<ExerciseDetailsPage> {
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 15, horizontal: 8),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: Theme.of(context).colorScheme.surface,
         borderRadius: BorderRadius.circular(15),
       ),
       child: Column(

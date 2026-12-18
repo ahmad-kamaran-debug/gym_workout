@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'app_settings.dart';
 import 'data/exercises.dart';
 import 'workout_plan.dart';
 import 'workout_programs_page.dart';
@@ -9,13 +10,13 @@ class BodyFocusPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    backgroundColor: const Color(0xFFF7F8FC),
+    backgroundColor: Theme.of(context).scaffoldBackgroundColor,
     appBar: AppBar(
-      backgroundColor: const Color(0xFFF7F8FC),
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       elevation: 0,
-      title: const Text(
-        'Body Focus',
-        style: TextStyle(color: Colors.black, fontWeight: FontWeight.bold),
+      title: Text(
+        appWord(context, 'bodyFocus'),
+        style: const TextStyle(fontWeight: FontWeight.bold),
       ),
       actions: const [WorkoutBasketButton(), SizedBox(width: 10)],
     ),
@@ -33,11 +34,11 @@ class BodyFocusPage extends StatelessWidget {
               ),
               borderRadius: BorderRadius.circular(22),
             ),
-            child: const Column(
+            child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'BUILD YOUR BODY',
+                  appWord(context, 'welcome'),
                   style: TextStyle(
                     color: Colors.white70,
                     letterSpacing: 1.2,
@@ -46,7 +47,7 @@ class BodyFocusPage extends StatelessWidget {
                 ),
                 SizedBox(height: 10),
                 Text(
-                  'Choose Your Body Focus',
+                  appWord(context, 'chooseBodyFocus'),
                   style: TextStyle(
                     color: Colors.white,
                     fontSize: 23,
@@ -55,16 +56,16 @@ class BodyFocusPage extends StatelessWidget {
                 ),
                 SizedBox(height: 8),
                 Text(
-                  'Select a muscle group to see exercises.',
+                  appWord(context, 'selectMuscleGroup'),
                   style: TextStyle(color: Colors.white, fontSize: 13),
                 ),
               ],
             ),
           ),
           const SizedBox(height: 25),
-          const Text(
-            'Select Body Part',
-            style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+          Text(
+            appWord(context, 'selectBodyPart'),
+            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
           ),
           const SizedBox(height: 15),
           GridView.builder(
@@ -90,9 +91,13 @@ class BodyFocusPage extends StatelessWidget {
                 child: Container(
                   clipBehavior: Clip.antiAlias,
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: Theme.of(context).colorScheme.surface,
                     borderRadius: BorderRadius.circular(18),
-                    border: Border.all(color: const Color(0xFFE5EAF3)),
+                    border: Border.all(
+                      color: Theme.of(context).brightness == Brightness.dark
+                          ? Colors.white12
+                          : const Color(0xFFE5EAF3),
+                    ),
                   ),
                   child: Stack(
                     fit: StackFit.expand,
@@ -123,7 +128,7 @@ class BodyFocusPage extends StatelessWidget {
                         child: Padding(
                           padding: const EdgeInsets.all(12),
                           child: Text(
-                            part.name,
+                            appBodyPart(context, part.name),
                             textAlign: TextAlign.center,
                             style: const TextStyle(
                               color: Colors.white,

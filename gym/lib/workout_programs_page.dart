@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'app_settings.dart';
 import 'data/exercises.dart';
 import 'models/workout_exercise.dart';
 import 'exercise_details_page.dart';
@@ -38,7 +39,11 @@ class _WorkoutProgramsPageState extends State<WorkoutProgramsPage> {
     final plan = WorkoutPlan.instance;
     if (plan.isPurchased(exercise)) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Already purchased in My Workouts')),
+        SnackBar(
+          content: Text(
+            appWord(context, 'alreadyPurchased'),
+          ),
+        ),
       );
       return;
     }
@@ -52,7 +57,7 @@ class _WorkoutProgramsPageState extends State<WorkoutProgramsPage> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          wasAdded ? 'Removed from your plan' : 'Added to your plan',
+          appWord(context, wasAdded ? 'removedFromPlan' : 'addedToPlan'),
         ),
       ),
     );
@@ -71,7 +76,7 @@ class _WorkoutProgramsPageState extends State<WorkoutProgramsPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: _page,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: AnimatedBuilder(
         animation: WorkoutPlan.instance,
         builder: (context, _) => CustomScrollView(
@@ -162,7 +167,7 @@ class _WorkoutProgramsPageState extends State<WorkoutProgramsPage> {
               ),
               const SizedBox(height: 10),
               Text(
-                widget.bodyPart,
+                appBodyPart(context, widget.bodyPart),
                 style: const TextStyle(
                   color: Colors.white,
                   fontSize: 43,
@@ -170,9 +175,9 @@ class _WorkoutProgramsPageState extends State<WorkoutProgramsPage> {
                   fontWeight: FontWeight.w800,
                 ),
               ),
-              const Text(
-                'Workout',
-                style: TextStyle(
+              Text(
+                appWord(context, 'workout'),
+                style: const TextStyle(
                   color: _blue,
                   fontSize: 46,
                   height: 1.08,
@@ -181,7 +186,13 @@ class _WorkoutProgramsPageState extends State<WorkoutProgramsPage> {
               ),
               const SizedBox(height: 10),
               Text(
-                'Build a stronger ${widget.bodyPart.toLowerCase()}\nwith these proven exercises!',
+                appWord(
+                  context,
+                  'buildStronger',
+                  values: {
+                    'bodyPart': appBodyPart(context, widget.bodyPart).toLowerCase(),
+                  },
+                ),
                 style: const TextStyle(
                   color: Colors.white,
                   fontSize: 17,
@@ -200,11 +211,11 @@ class _WorkoutProgramsPageState extends State<WorkoutProgramsPage> {
     required VoidCallback onPressed,
   }) {
     return Material(
-      color: Colors.white,
+      color: Theme.of(context).colorScheme.surface,
       shape: const CircleBorder(),
       child: IconButton(
         onPressed: onPressed,
-        icon: Icon(icon, color: _ink, size: 22),
+        icon: Icon(icon, color: Theme.of(context).colorScheme.onSurface, size: 22),
       ),
     );
   }
@@ -213,8 +224,8 @@ class _WorkoutProgramsPageState extends State<WorkoutProgramsPage> {
     return Container(
       transform: Matrix4.translationValues(0, -24, 0),
       padding: const EdgeInsets.fromLTRB(20, 30, 20, 28),
-      decoration: const BoxDecoration(
-        color: Colors.white,
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surface,
         borderRadius: BorderRadius.vertical(top: Radius.circular(34)),
       ),
       child: Column(
@@ -241,18 +252,22 @@ class _WorkoutProgramsPageState extends State<WorkoutProgramsPage> {
                 ),
               ),
               const SizedBox(width: 12),
-              const Expanded(
+              Expanded(
                 child: Text(
-                  'Exercises',
+                  appWord(context, 'exercises'),
                   style: TextStyle(
-                    color: _ink,
+                    color: Theme.of(context).colorScheme.onSurface,
                     fontSize: 24,
                     fontWeight: FontWeight.w800,
                   ),
                 ),
               ),
               Text(
-                '${exercises.length} Workouts',
+                appWord(
+                  context,
+                  'workoutCount',
+                  values: {'count': '${exercises.length}'},
+                ),
                 style: const TextStyle(
                   color: _muted,
                   fontWeight: FontWeight.w600,
@@ -262,12 +277,12 @@ class _WorkoutProgramsPageState extends State<WorkoutProgramsPage> {
           ),
           const SizedBox(height: 14),
           if (exercises.isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 30),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 30),
               child: Center(
                 child: Text(
-                  'No exercises found',
-                  style: TextStyle(color: _muted),
+                  appWord(context, 'noExercises'),
+                  style: const TextStyle(color: _muted),
                 ),
               ),
             )
@@ -295,9 +310,14 @@ class _WorkoutProgramsPageState extends State<WorkoutProgramsPage> {
 
   Widget _levelChip(String level, IconData icon) {
     final isSelected = selectedLevel == level;
+    final darkMode = Theme.of(context).brightness == Brightness.dark;
     return Expanded(
       child: Material(
-        color: isSelected ? _blue : const Color(0xFFF0F2FA),
+        color: isSelected
+            ? _blue
+            : darkMode
+            ? const Color(0xFF2A2A2A)
+            : const Color(0xFFF0F2FA),
         borderRadius: BorderRadius.circular(28),
         child: InkWell(
           borderRadius: BorderRadius.circular(28),
@@ -307,15 +327,30 @@ class _WorkoutProgramsPageState extends State<WorkoutProgramsPage> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(icon, size: 17, color: isSelected ? Colors.white : _ink),
+                Icon(
+                  icon,
+                  size: 17,
+                  color: isSelected
+                      ? Colors.white
+                      : Theme.of(context).colorScheme.onSurface,
+                ),
                 const SizedBox(width: 5),
                 Flexible(
                   child: Text(
-                    level,
+                    appWord(
+                      context,
+                      level == 'Beginner'
+                          ? 'beginner'
+                          : level == 'Intermediate'
+                          ? 'intermediate'
+                          : 'advanced',
+                    ),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      color: isSelected ? Colors.white : _ink,
+                      color: isSelected
+                          ? Colors.white
+                          : Theme.of(context).colorScheme.onSurface,
                       fontSize: 11,
                       fontWeight: FontWeight.w700,
                     ),
@@ -365,7 +400,7 @@ class _ExerciseCard extends StatelessWidget {
     final sets = exercise.setsFor(selectedLevel);
     final reps = exercise.repsFor(selectedLevel);
     return Material(
-      color: Colors.white,
+      color: Theme.of(context).colorScheme.surface,
       borderRadius: BorderRadius.circular(22),
       child: InkWell(
         onTap: onOpen,
@@ -374,7 +409,11 @@ class _ExerciseCard extends StatelessWidget {
           padding: const EdgeInsets.all(10),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(22),
-            border: Border.all(color: const Color(0xFFE7EAF3)),
+            border: Border.all(
+              color: Theme.of(context).brightness == Brightness.dark
+                  ? const Color(0xFF333333)
+                  : const Color(0xFFE7EAF3),
+            ),
             boxShadow: const [
               BoxShadow(
                 color: Color(0x0A17243B),
@@ -402,8 +441,8 @@ class _ExerciseCard extends StatelessWidget {
                       '$index. ${exercise.name}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: _ink,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.onSurface,
                         fontSize: 15,
                         fontWeight: FontWeight.w800,
                       ),
@@ -413,15 +452,17 @@ class _ExerciseCard extends StatelessWidget {
                       exercise.description,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: _muted,
+                      style: TextStyle(
+                        color: Theme.of(context).brightness == Brightness.dark
+                            ? Colors.white70
+                            : _muted,
                         height: 1.2,
                         fontSize: 12,
                       ),
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      'Equipment: ${exercise.equipment}',
+                      '${appWord(context, 'equipment')}: ${exercise.equipment}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
@@ -432,7 +473,7 @@ class _ExerciseCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      '\$${exercise.price.toStringAsFixed(2)}  •  ${exercise.maxStock} available',
+                      '\$${exercise.priceFor(selectedLevel).toStringAsFixed(2)}',
                       style: const TextStyle(
                         color: Color(0xFF16834A),
                         fontSize: 13,
@@ -444,14 +485,8 @@ class _ExerciseCard extends StatelessWidget {
                       spacing: 10,
                       runSpacing: 5,
                       children: [
-                        _metaItem(Icons.fitness_center, '$sets Sets'),
-                        _metaItem(Icons.repeat, '$reps Reps'),
-                        _metaItem(
-                          Icons.access_time,
-                          exercise.duration > 0
-                              ? '${exercise.duration} sec'
-                              : '--',
-                        ),
+                        _metaItem(context, Icons.fitness_center, '${appWord(context, 'sets')} $sets'),
+                        _metaItem(context, Icons.repeat, '${appWord(context, 'reps')} $reps'),
                       ],
                     ),
                   ],
@@ -468,7 +503,7 @@ class _ExerciseCard extends StatelessWidget {
                       color: _blue,
                       shape: BoxShape.circle,
                     ),
-                    child: const Icon(
+                    child: Icon(
                       Icons.chevron_right,
                       color: Colors.white,
                       size: 28,
@@ -477,7 +512,9 @@ class _ExerciseCard extends StatelessWidget {
                   const SizedBox(height: 2),
                   IconButton(
                     visualDensity: VisualDensity.compact,
-                    tooltip: isAdded ? 'In your plan' : 'Add to basket',
+                    tooltip: isAdded
+                        ? appWord(context, 'inYourPlan')
+                        : appWord(context, 'addToBasket'),
                     onPressed: () async => onToggle(),
                     icon: Icon(
                       isAdded ? Icons.check_circle : Icons.add_circle_outline,
@@ -494,13 +531,16 @@ class _ExerciseCard extends StatelessWidget {
     );
   }
 
-  Widget _metaItem(IconData icon, String label) {
+  Widget _metaItem(BuildContext context, IconData icon, String label) {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         Icon(icon, color: _blue, size: 15),
         const SizedBox(width: 3),
-        Text(label, style: const TextStyle(color: _ink, fontSize: 10)),
+        Text(
+          label,
+          style: TextStyle(color: Theme.of(context).colorScheme.onSurface, fontSize: 10),
+        ),
       ],
     );
   }
