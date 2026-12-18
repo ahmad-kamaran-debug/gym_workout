@@ -5,8 +5,13 @@ import 'body_focus_page.dart';
 import 'my_offers_page.dart';
 import 'my_workout_page.dart';
 import 'settings_page.dart';
+import 'workout_plan.dart';
 
-void main() => runApp(const GymApp());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await WorkoutPlan.instance.load();
+  runApp(const GymApp());
+}
 
 class GymApp extends StatefulWidget {
   const GymApp({super.key});

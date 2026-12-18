@@ -17,6 +17,15 @@ class MyOffersPage extends StatelessWidget {
       animation: WorkoutPlan.instance,
       builder: (context, _) {
         final plan = WorkoutPlan.instance;
+        final orders = <DateTime, double>{};
+        for (final purchase in plan.purchasedWorkouts) {
+          orders.update(purchase.purchasedAt, (total) => total + purchase.exercise.price,
+              ifAbsent: () => purchase.exercise.price.toDouble());
+        }
+        final previews = orders.entries.where((entry) =>
+          entry.value >= 50 && !plan.offers.any((offer) =>
+            offer.purchaseId == 'local_${entry.key.microsecondsSinceEpoch}'),
+        ).toList();
         return Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 760),
@@ -32,16 +41,24 @@ class MyOffersPage extends StatelessWidget {
                     _purchasedWorkoutCard(context, purchased),
                     const SizedBox(height: 12),
                   ],
-                const SizedBox(height: 14),
-                _sectionTitle(context, 'swimmingReward'),
-                const SizedBox(height: 12),
-                if (plan.offers.isEmpty)
-                  _emptyState(context)
-                else
+                if (plan.offers.isNotEmpty || previews.isNotEmpty) ...[
+                  const SizedBox(height: 14),
+                  _sectionTitle(context, 'swimmingReward'),
+                  const SizedBox(height: 12),
+                  for (final order in previews) ...[
+                    _offerCard(context, SwimmingMembershipOffer(
+                      purchaseId: 'local_${order.key.microsecondsSinceEpoch}',
+                      totalAmount: order.value,
+                      offerStatus: 'pending',
+                      createdAt: order.key,
+                    )),
+                    const SizedBox(height: 16),
+                  ],
                   for (final offer in plan.offers) ...[
                     _offerCard(context, offer),
                     const SizedBox(height: 16),
                   ],
+                ],
               ],
             ),
           ),
@@ -141,6 +158,11 @@ class MyOffersPage extends StatelessWidget {
                         appWord(context, 'expiredAccessHidden'),
                         style: TextStyle(color: colors.error, fontSize: 12),
                       ),
+                    TextButton.icon(
+                      onPressed: () => _removeWorkout(context, purchased),
+                      icon: const Icon(Icons.delete_outline),
+                      label: Text(appWord(context, 'remove')),
+                    ),
                   ],
                 ),
               ),
@@ -149,6 +171,21 @@ class MyOffersPage extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  Future<void> _removeWorkout(BuildContext context, PurchasedWorkout purchased) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(appWord(dialogContext, 'remove')),
+        content: Text(appWord(dialogContext, 'confirmRemoveWorkout')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialogContext, false), child: Text(appWord(dialogContext, 'cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(dialogContext, true), child: Text(appWord(dialogContext, 'remove'))),
+        ],
+      ),
+    );
+    if (confirmed == true) WorkoutPlan.instance.removePurchasedWorkout(purchased);
   }
 
   Widget _emptyState(BuildContext context) {
@@ -188,6 +225,7 @@ class MyOffersPage extends StatelessWidget {
   Widget _offerCard(BuildContext context, SwimmingMembershipOffer offer) {
     final colors = Theme.of(context).colorScheme;
     final statusText = switch (offer.status) {
+      'pending' => appWord(context, 'pendingConfirmation'),
       'active' => appWord(context, 'active'),
       'expired' => appWord(context, 'expired'),
       _ => appWord(context, 'available'),
@@ -234,28 +272,15 @@ class MyOffersPage extends StatelessWidget {
                   Icons.shopping_bag_outlined,
                 ),
                 const SizedBox(height: 10),
-                _infoRow(
-                  context,
-                  appWord(context, 'activationDate'),
-                  _formatDate(context, offer.activatedAt),
-                  Icons.play_circle_outline,
-                ),
+                _infoRow(context, appWord(context, 'activationDate'),
+                    _formatDateTime(context, offer.activatedAt), Icons.play_circle_outline),
                 const SizedBox(height: 10),
-                _infoRow(
-                  context,
-                  appWord(context, 'expirationDate'),
-                  _formatDate(context, offer.expiresAt),
-                  Icons.event_outlined,
-                ),
+                _infoRow(context, appWord(context, 'expirationDate'),
+                    _formatDateTime(context, offer.expiresAt), Icons.event_outlined),
                 const SizedBox(height: 10),
-                _infoRow(
-                  context,
-                  appWord(context, 'remainingDays'),
-                  offer.status == 'available'
-                      ? '—'
-                      : '${offer.remainingDays}',
-                  Icons.hourglass_bottom_rounded,
-                ),
+                _infoRow(context, appWord(context, 'remainingDays'),
+                    offer.activatedAt == null ? '—' : '${offer.remainingDays}',
+                    Icons.hourglass_bottom_rounded),
                 const SizedBox(height: 14),
                 if (offer.canActivate)
                   SizedBox(
@@ -373,6 +398,12 @@ class MyOffersPage extends StatelessWidget {
         Text(value, style: const TextStyle(fontWeight: FontWeight.w700)),
       ],
     );
+  }
+
+  String _formatDateTime(BuildContext context, DateTime? date) {
+    if (date == null) return appWord(context, 'notActivated');
+    final time = TimeOfDay.fromDateTime(date.toLocal()).format(context);
+    return '${_formatDate(context, date)} $time';
   }
 
   String _formatDate(BuildContext context, DateTime? date) => date == null

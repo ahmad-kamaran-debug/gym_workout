@@ -1,4 +1,7 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app_settings.dart';
 import 'models/workout_exercise.dart';
@@ -72,6 +75,114 @@ class WorkoutPlan extends ChangeNotifier {
 
   static final instance = WorkoutPlan._();
 
+  static const _storageKey = 'gym_workout_plan_v1';
+  late final _preferences = SharedPreferencesAsync();
+  Future<void> _pendingSave = Future<void>.value();
+  bool _loaded = false;
+
+  Future<void> load() async {
+    if (_loaded) return;
+    try {
+      final raw = await _preferences.getString(_storageKey);
+      if (raw != null) {
+        final data = jsonDecode(raw) as Map<String, dynamic>;
+        final purchases = <PurchasedWorkout>[];
+        for (final entry in data['purchases'] as List) {
+          final item = entry as Map<String, dynamic>;
+          final e = item['exercise'] as Map<String, dynamic>;
+          purchases.add(PurchasedWorkout(
+            purchasedAt: DateTime.parse(item['purchasedAt'] as String),
+            exercise: WorkoutExercise(
+              name: e['name'] as String,
+              bodyPart: e['bodyPart'] as String,
+              description: e['description'] as String,
+              equipment: e['equipment'] as String,
+              price: e['price'] as int,
+              image: AssetImage(e['image'] as String),
+              videoUrl: e['videoUrl'] as String?,
+              sets: e['sets'] as int,
+              reps: e['reps'] as int,
+            ),
+          ));
+        }
+        final offers = (data['offers'] as List).map((entry) {
+          final o = entry as Map<String, dynamic>;
+          return SwimmingMembershipOffer(
+            purchaseId: o['purchaseId'] as String,
+            customerId: o['customerId'] as String?,
+            totalAmount: (o['totalAmount'] as num).toDouble(),
+            offerStatus: o['status'] as String,
+            createdAt: DateTime.parse(o['createdAt'] as String),
+            activatedAt: DateTime.tryParse(o['activatedAt'] as String? ?? ''),
+            expiresAt: DateTime.tryParse(o['expiresAt'] as String? ?? ''),
+          );
+        }).toList();
+        _purchasedWorkouts.addAll(purchases);
+        _offers.addAll(offers.map((offer) =>
+            offer.canActivate ||
+                    (offer.offerStatus == 'pending' && offer.purchaseId.startsWith('local_'))
+                ? offer.activate(DateTime.now())
+                : offer));
+        // Older local checkouts stored a shared purchase timestamp per order.
+        if (_offers.isEmpty) {
+          final orders = <DateTime, double>{};
+          for (final purchase in purchases) {
+            orders.update(purchase.purchasedAt, (sum) => sum + purchase.exercise.price,
+                ifAbsent: () => purchase.exercise.price.toDouble());
+          }
+          for (final entry in orders.entries) {
+            if (entry.value < 50) continue;
+            _offers.add(SwimmingMembershipOffer(
+              purchaseId: 'local_${entry.key.microsecondsSinceEpoch}',
+              totalAmount: entry.value,
+              offerStatus: 'pending',
+              createdAt: entry.key,
+            ).activate(DateTime.now()));
+          }
+        }
+        _recordedPurchaseIds.addAll((data['purchaseIds'] as List).cast<String>());
+        exercises.addAll(purchases.where((p) => p.isActive).map((p) => p.exercise));
+        generateWeeklySchedule();
+      }
+    } catch (error) {
+      debugPrint('Could not load workout preferences: $error');
+    } finally {
+      _loaded = true;
+      if (_offers.isNotEmpty) _save();
+      notifyListeners();
+    }
+  }
+
+  void _save() {
+    if (!_loaded) return;
+    final data = jsonEncode({
+      'purchases': _purchasedWorkouts.map((p) {
+        final e = p.exercise;
+        return {
+          'purchasedAt': p.purchasedAt.toIso8601String(),
+          'exercise': {
+            'name': e.name, 'bodyPart': e.bodyPart,
+            'description': e.description, 'equipment': e.equipment,
+            'price': e.price, 'image': (e.image as AssetImage).assetName,
+            'videoUrl': e.videoUrl, 'sets': e.sets, 'reps': e.reps,
+          },
+        };
+      }).toList(),
+      'offers': _offers.map((o) => {
+        'purchaseId': o.purchaseId, 'customerId': o.customerId,
+        'totalAmount': o.totalAmount, 'status': o.offerStatus,
+        'createdAt': o.createdAt.toIso8601String(),
+        'activatedAt': o.activatedAt?.toIso8601String(),
+        'expiresAt': o.expiresAt?.toIso8601String(),
+      }).toList(),
+      'purchaseIds': _recordedPurchaseIds.toList(),
+    });
+    _pendingSave = _pendingSave.then((_) => _preferences.setString(_storageKey, data))
+        .catchError((Object error) {
+          debugPrint('Could not save workout preferences: $error');
+        });
+  }
+
   final List<SwimmingMembershipOffer> _offers = [];
   final List<PurchasedWorkout> _purchasedWorkouts = [];
   final Set<String> _recordedPurchaseIds = {};
@@ -114,18 +225,21 @@ class WorkoutPlan extends ChangeNotifier {
       (sum, item) => sum + item.price,
     );
     if (totalAmount < 50) {
+      _save();
       notifyListeners();
       return null;
     }
 
+    final createdAt = DateTime.now();
     final reward = SwimmingMembershipOffer(
       purchaseId: purchaseId,
       customerId: customerId,
       totalAmount: totalAmount,
       offerStatus: 'available',
-      createdAt: DateTime.now(),
-    );
+      createdAt: createdAt,
+    ).activate(createdAt);
     _offers.add(reward);
+    _save();
     notifyListeners();
     return reward;
   }
@@ -136,8 +250,20 @@ class WorkoutPlan extends ChangeNotifier {
 
     final previous = _offers[index];
     _offers[index] = previous.activate(DateTime.now());
+    _save();
     notifyListeners();
     return true;
+  }
+
+  void removePurchasedWorkout(PurchasedWorkout purchased) {
+    if (!_purchasedWorkouts.remove(purchased)) return;
+    final exercise = purchased.exercise;
+    exercises.removeWhere((e) => e.name == exercise.name && e.bodyPart == exercise.bodyPart);
+    for (final day in weeklySchedule.values) {
+      day.removeWhere((e) => e.name == exercise.name && e.bodyPart == exercise.bodyPart);
+    }
+    _save();
+    notifyListeners();
   }
 
   // Exercises waiting to be purchased.
@@ -252,6 +378,19 @@ class WorkoutPlan extends ChangeNotifier {
         ),
       );
       exercises.addAll(cart);
+      // The existing Buy flow completes a local app order. Reward eligibility
+      // here applies to that local order only; no payment is verified.
+      if (lastPurchaseQualifies) {
+        final reward = SwimmingMembershipOffer(
+          purchaseId: 'local_${purchasedAt.microsecondsSinceEpoch}',
+          totalAmount: purchasedItems.fold<double>(0, (sum, e) => sum + e.price),
+          offerStatus: 'pending',
+          createdAt: purchasedAt,
+        );
+        _offers.add(reward.activate(purchasedAt));
+        lastPurchaseOffer = _offers.last;
+      }
+      _save();
     }
     cart.clear();
     generateWeeklySchedule();
